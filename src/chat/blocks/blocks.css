@@ -13,8 +13,19 @@
   color: var(--text-secondary);
   font: var(--font-small);
 }
-.better-claude .copy { flex: none; }
-.better-claude :is(.copy, .fold):hover { color: var(--accent); }
+.better-claude .card-head > span { flex: 1; }
+.better-claude .icon-action { flex: none; align-self: center; }
+.better-claude .icon-action svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.better-claude :is(.icon-action, .fold):hover { color: var(--accent); }
 
 .better-claude .clip { overflow: hidden; }
 .better-claude .card .clip:has(table) { overflow-x: auto; }
@@ -35,6 +46,23 @@
 }
 
 .better-claude .mermaid-drawing > svg { display: block; height: auto; margin: 0 auto; padding: var(--space-m); }
+
+.better-claude .expandable:popover-open {
+  overflow: auto;
+}
+.better-claude .card:popover-open { display: flex; flex-direction: column; }
+.better-claude .card:popover-open > .card-head { position: sticky; z-index: 1; top: 0; background: var(--stage); }
+.better-claude .card:popover-open > .clip { flex: none; max-height: none !important; }
+.better-claude .card:popover-open > .fold { display: none; }
+
+/* A page or a drawing fills the overlay. Their own heights are set on the elements. */
+.better-claude .card:popover-open > .clip:not(:has(table)):has(.framed, .mermaid-drawing > svg) { flex: 1; min-height: 0; }
+.better-claude .card:popover-open > .clip:not(:has(table)) :is(:has(.framed, .mermaid-drawing > svg), .framed, .mermaid-drawing > svg) {
+  width: 100%;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none;
+}
 
 .better-claude :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) { color: var(--ansi-magenta); }
 .better-claude :is(.hljs-string, .hljs-regexp, .hljs-addition) { color: var(--ansi-green); }

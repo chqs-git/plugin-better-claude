@@ -135,6 +135,10 @@ export function chatPanes(modulo) {
         if (!modulo.frames) throw new Error('This modulo is too old to show this. Update it.');
         return modulo.frames.open(frame);
       },
+      openOverlay(overlay) {
+        if (!modulo.overlays) throw new Error('This modulo is too old to open a block. Update it.');
+        return modulo.overlays.open(overlay);
+      },
       askFile,
       dropFile,
       savePlace: (place) => save({ place }),

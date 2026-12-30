@@ -18,3 +18,12 @@ document.addEventListener('click', (event) => {
   tell('link', link.href.baseVal ?? link.href);
 });
 }`;
+
+// The chat does not hear the keys that are pressed in a frame.
+export const OPEN_SCRIPT = `{${TELL}
+document.addEventListener('keydown', (event) => {
+  if (!event.metaKey || !event.shiftKey || event.ctrlKey || event.altKey || event.key.toLowerCase() !== 'f') return;
+  event.preventDefault();
+  if (!event.repeat) tell('large', 'toggle');
+});
+}`;

@@ -30,8 +30,8 @@ impl Owner {
 
     pub fn take(self: &Arc<Self>, Report { target, pane }: Report) {
         let Some(target) = target else {
-            lines::write(&pane.message());
-            return self.adopt(pane);
+            self.keep(pane.clone());
+            return self.follow(pane);
         };
         // The user's own panes stay theirs when Claude moves or changes them.
         let Some(known) = self.find(&target) else {
@@ -41,8 +41,8 @@ impl Owner {
             // A hidden terminal was shown, which gave it a pane.
             let label = known.label;
             let shown = Pane { label, ..pane };
-            lines::write(&shown.message());
-            self.adopt(shown);
+            self.keep(shown.clone());
+            self.follow(shown);
         } else if !pane.label.is_empty() {
             let label = pane.label;
             self.keep(Pane { label, ..known });
@@ -51,6 +51,10 @@ impl Owner {
 
     pub fn adopt(self: &Arc<Self>, pane: Pane) {
         self.remember(&pane);
+        self.follow(pane);
+    }
+
+    fn follow(self: &Arc<Self>, pane: Pane) {
         if pane.is_page {
             let owner = self.clone();
             thread::spawn(move || forms::follow(&owner, &pane.id, pane.submissions));
@@ -71,9 +75,10 @@ impl Owner {
     }
 
     // The page keeps it too, for a helper that is started after this one.
+    // It is told last: this helper can be ended right after, and what cleans up must know the pane by then.
     fn keep(&self, pane: Pane) {
-        lines::write(&pane.message());
         self.remember(&pane);
+        lines::write(&pane.message());
     }
 
     fn remember(&self, pane: &Pane) {

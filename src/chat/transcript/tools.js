@@ -1,4 +1,5 @@
 import { el } from '../../lib/dom.js';
+import { expandable } from '../blocks/overlay.js';
 import { lineDiff } from './lineDiff.js';
 import { markdown } from './markdown.js';
 
@@ -24,9 +25,11 @@ function folded(text) {
 function diff(before = '', after = '', isWhole = false) {
   const lines = lineDiff(before, after);
   const count = (wanted) => lines.filter(({ sign }) => sign === wanted).length;
-  return el('details', { className: 'diff', open: isWhole || lines.length <= SHOWN_DIFF_LINES },
-    el('summary', { textContent: `${count('+')} added, ${count('-')} removed` }),
+  const summary = el('summary', { textContent: `${count('+')} added, ${count('-')} removed` });
+  const block = el('details', { className: 'diff', open: isWhole || lines.length <= SHOWN_DIFF_LINES }, summary,
     el('pre', {}, ...lines.map(({ sign, text }) => el('div', { className: SIGNS[sign], textContent: `${sign} ${text}` }))));
+  // In an approval, the keys that scroll it would also answer.
+  return isWhole ? block : expandable(block, summary);
 }
 
 const todos = (items) => el('ul', { className: 'todos' }, ...items.map(({ status, content }) => (
