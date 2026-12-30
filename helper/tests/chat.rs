@@ -322,3 +322,30 @@ fn a_request_no_window_can_answer_is_refused() {
     assert_eq!(answer["request_id"], "ask-1");
     assert_eq!(answer["subtype"], "error");
 }
+
+#[test]
+fn a_board_is_sent_again_when_its_file_changes() {
+    let mut helper = Helper::start("board", &[], &[("STAY", "1")]);
+    let file = helper.root.join("x.canvas");
+    fs::write(&file, "one").unwrap();
+    helper.send(json!({ "type": "file", "file": "x.canvas" }));
+    helper.until(json!({ "type": "file", "file": "x.canvas", "text": "one" }));
+    fs::write(&file, "three").unwrap();
+    helper.until(json!({ "type": "file", "file": "x.canvas", "text": "three" }));
+
+    helper.send(json!({ "type": "file", "file": "/etc/hosts" }));
+    let seen = helper.until(json!({ "type": "file", "file": "/etc/hosts" }));
+    assert!(seen.last().unwrap()["problem"].is_string());
+
+    // Moved back, it has the same time and size as when it was sent.
+    fs::rename(&file, helper.root.join("away")).unwrap();
+    helper.send(json!({ "type": "file", "file": "x.canvas" }));
+    let seen = helper.until(json!({ "type": "file", "file": "x.canvas" }));
+    assert!(seen.last().unwrap()["problem"].is_string());
+    fs::rename(helper.root.join("away"), &file).unwrap();
+    helper.until(json!({ "type": "file", "file": "x.canvas", "text": "three" }));
+
+    helper.send(json!({ "type": "drop_file", "file": "x.canvas" }));
+    helper.send(json!({ "type": "file", "file": "x.canvas" }));
+    helper.until(json!({ "type": "file", "file": "x.canvas", "text": "three" }));
+}

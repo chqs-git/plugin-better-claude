@@ -6,7 +6,8 @@ case "$*" in
 *--resume*) name=resume ;;
 esac
 name=${RECORDING:-$name}
-echo "$*" >>"$RECEIVED/arguments"
+printf '%s' "$*" | tr '\n' ' ' >>"$RECEIVED/arguments"
+echo >>"$RECEIVED/arguments"
 echo "$HC_TERMINAL_ID" >"$RECEIVED/terminal"
 exec 3<"$RECORDINGS/$name.txt"
 while IFS= read -r line <&3; do

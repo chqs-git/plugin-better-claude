@@ -8,6 +8,8 @@
 .better-claude .markdown .task > input { margin: 0 var(--space-xs) 0 0; }
 .better-claude .markdown a { color: var(--accent); }
 
+.better-claude .markdown details > :not(summary) { margin-top: var(--space-s); }
+
 .better-claude .markdown blockquote {
   padding-left: var(--space-m);
   border-left: var(--focus-ring) solid var(--divider);

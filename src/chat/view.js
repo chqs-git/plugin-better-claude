@@ -1,13 +1,21 @@
+import { addressOf, isWebAddress } from '../lib/address.js';
 import { el, isComposing } from '../lib/dom.js';
 import { createActivity } from './activity.js';
 import { createApproval } from './approval/approval.js';
+import { createBlocks } from './blocks/blocks.js';
 import { createFolderField } from './folderField.js';
 import { createPickers } from './pickers.js';
 import { createPrompt } from './prompt/prompt.js';
 import { createTranscript } from './transcript/transcript.js';
 
-export function createView(element, { place, send, tell, stop, answer, change, ownCommands, chooseFolder, openLink, savePlace }) {
-  const transcript = createTranscript({ place, savePlace });
+export function createView(element, { place, send, tell, stop, answer, change, ownCommands, chooseFolder, openLink, openFrame, askFile, dropFile, savePlace }) {
+  function follow(content) {
+    transcript.follow();
+    return send(content);
+  }
+
+  const blocks = createBlocks({ openFrame, askFile, dropFile, openLink, tell, send: follow });
+  const transcript = createTranscript({ place, savePlace, blocks });
   const activity = createActivity({ stop });
   const pickers = createPickers({ change });
   const approval = createApproval({ answer });
@@ -15,10 +23,7 @@ export function createView(element, { place, send, tell, stop, answer, change, o
   const prompt = createPrompt({
     ownCommands,
     tell,
-    send(content) {
-      transcript.follow();
-      return send(content);
-    },
+    send: follow,
   });
   const message = el('div', { className: 'message' }, prompt.element, pickers.element);
   const root = el('div', { className: 'better-claude' }, transcript.element, activity.element, folder.element, approval.element, message);
@@ -36,7 +41,8 @@ export function createView(element, { place, send, tell, stop, answer, change, o
     if (!link) return;
     // The app's own page would go there otherwise.
     event.preventDefault();
-    if (event.type === 'click') openLink(link.href);
+    const address = addressOf(link);
+    if (event.type === 'click' && isWebAddress(address)) openLink(address);
   }
   root.addEventListener('click', onLink);
   root.addEventListener('auxclick', onLink);
@@ -73,6 +79,9 @@ export function createView(element, { place, send, tell, stop, answer, change, o
     drop: (paths) => (folder.element.hidden ? prompt.insertPaths(paths) : folder.fill(paths[0])),
     offer: prompt.offer,
     follow: transcript.follow,
+    takeFile: blocks.takeFile,
+    askFilesAgain: blocks.askFilesAgain,
+    restyle: blocks.restyle,
     askFolder(isAsking) {
       const hadFocus = root.contains(document.activeElement);
       folder.element.hidden = !isAsking;
@@ -87,6 +96,7 @@ export function createView(element, { place, send, tell, stop, answer, change, o
     end() {
       cancelAnimationFrame(drawing);
       transcript.end();
+      blocks.endAll();
       activity.end();
     },
   };

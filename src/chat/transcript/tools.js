@@ -36,7 +36,7 @@ const bodies = {
   Edit: (input) => diff(input.old_string, input.new_string),
   Write: ({ content }) => diff('', content),
   Bash: ({ command }) => folded(command ?? ''),
-  ExitPlanMode: ({ plan }) => markdown(plan ?? ''),
+  ExitPlanMode: ({ plan }, blocks) => markdown(plan ?? '', blocks),
   TodoWrite: ({ todos: items }) => todos(items ?? []),
   AskUserQuestion: ({ questions }) => el('div', {}, ...questions.map(({ question }) => el('div', { textContent: question }))),
 };
@@ -58,9 +58,9 @@ const BODY_FIELDS = {
 };
 
 // Claude can get the types of its input wrong, and an error here would turn the whole plugin off.
-function bodyOf(build, input, fallback = folded) {
+function bodyOf(build, input, { blocks, fallback = folded } = {}) {
   try {
-    return build(input);
+    return build(input, blocks);
   } catch {
     return fallback(JSON.stringify(input, null, 2));
   }
@@ -81,11 +81,11 @@ export function wholeInput(name, input) {
   const rest = Object.entries(input).filter(([field]) => !inBody.includes(field));
   return [
     ...(rest.length ? [code(rest.map(fieldText).join('\n'))] : []),
-    ...(inBody.length ? [bodyOf(wholeBodies[name], input, code)] : []),
+    ...(inBody.length ? [bodyOf(wholeBodies[name], input, { fallback: code })] : []),
   ];
 }
 
-export function toolCard({ name, input, state, result }) {
+export function toolCard({ name, input, state, result }, blocks) {
   const about = String(aboutOf(name, input));
   const showsResult = result && (state === 'failed' || !HIDES_RESULT.has(name));
   return el('div', { className: `tool ${state}` },
@@ -93,6 +93,6 @@ export function toolCard({ name, input, state, result }) {
       el('span', { className: 'state', role: 'img', ariaLabel: state }),
       el('strong', { textContent: name }),
       el('span', { className: 'about', textContent: about, title: about })),
-    Object.hasOwn(bodies, name) && bodyOf(bodies[name], input),
+    Object.hasOwn(bodies, name) && bodyOf(bodies[name], input, { blocks }),
     showsResult && el('div', { className: 'result' }, folded(result)));
 }

@@ -9,6 +9,9 @@ use serde_json::Value;
 use super::find;
 use crate::lines;
 
+// Teaches Claude the blocks that the page draws.
+const RULES: &str = include_str!("rules.md");
+
 pub struct Claude {
     child: Child,
     // Claude's stdin stays open as long as this does. Closed early, every approval fails with "Stream closed".
@@ -42,7 +45,8 @@ pub fn start(
         .args(["-p", "--verbose", "--include-partial-messages"])
         .args(["--input-format", "stream-json"])
         .args(["--output-format", "stream-json"])
-        .args(["--permission-prompt-tool", "stdio"]);
+        .args(["--permission-prompt-tool", "stdio"])
+        .args(["--append-system-prompt", RULES]);
     if let Some(id) = resume {
         command.args(["--resume", id]);
     }
