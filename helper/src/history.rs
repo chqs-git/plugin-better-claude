@@ -88,13 +88,18 @@ fn entries_in(saved: &Path, id: &str) -> io::Result<Vec<Value>> {
         return Err(io::Error::new(ErrorKind::InvalidInput, "not a session id"));
     }
     let file = File::open(saved.join(format!("{id}.jsonl")))?;
-    Ok(lines::read(BufReader::new(file)).filter(is_said).collect())
+    let said = lines::read(BufReader::new(file)).filter(is_said);
+    // The rest can hold whole files, and the page has no use for it.
+    Ok(said
+        .map(|entry| json!({ "type": entry["type"], "message": entry["message"] }))
+        .collect())
 }
 
 fn is_said(entry: &Value) -> bool {
     (entry["type"] == "user" || entry["type"] == "assistant")
         && entry["isSidechain"] != true
         && entry["isMeta"] != true
+        && entry["isCompactSummary"] != true
 }
 
 fn title(path: &Path) -> Option<String> {
@@ -123,6 +128,7 @@ mod tests {
             json!({ "type": "user", "message": { "content": "<command-name>/clear</command-name>" } }),
             json!({ "type": "user", "message": { "content": [{ "type": "text", "text": "Fix it" }] } }),
             json!({ "type": "assistant", "isSidechain": true }),
+            json!({ "type": "user", "isCompactSummary": true, "message": { "content": "so far" } }),
             json!({ "type": "assistant", "message": { "content": [] } }),
             json!({ "type": "mode" }),
         ];

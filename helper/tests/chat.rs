@@ -144,6 +144,7 @@ fn asks_and_replies_and_resumes_after_claude_has_ended() {
     assert_eq!(
         order,
         [
+            "initialize",
             "set_model",
             "apply_flag_settings",
             "set_permission_mode",
@@ -165,7 +166,7 @@ fn asks_and_replies_and_resumes_after_claude_has_ended() {
         .unwrap()
         .ends_with(&format!("--resume {resumed}")));
     // The settings are given again.
-    assert_eq!(helper.received("resume")[0]["request"]["model"], "haiku");
+    assert_eq!(helper.received("resume")[1]["request"]["model"], "haiku");
 }
 
 #[test]
@@ -195,9 +196,15 @@ fn keeps_the_users_settings_out_of_the_log() {
     assert!(seen
         .iter()
         .any(|message| message.pointer(applied) == Some(&json!("low"))));
-    assert!(!seen
+    let models = "/response/response/models/0/value";
+    assert!(seen
         .iter()
-        .any(|message| message.to_string().contains("TOKEN")));
+        .any(|message| message.pointer(models) == Some(&json!("haiku"))));
+    for private in ["TOKEN", "me@example.com"] {
+        assert!(!seen
+            .iter()
+            .any(|message| message.to_string().contains(private)));
+    }
 }
 
 #[test]
@@ -256,4 +263,17 @@ fn a_cleared_session_is_not_resumed_and_unknown_settings_are_hidden() {
 
     helper.say("hello");
     helper.until(json!({ "type": "started", "resume": null }));
+}
+
+#[test]
+fn a_setting_changed_after_claude_has_ended_starts_it_again() {
+    let mut helper = Helper::start("late", &["--resume", "old"], &[("RECORDING", "clear")]);
+    helper.say("/clear");
+    helper.until(json!({ "type": "exited" }));
+    helper.send(json!({
+        "type": "control_request", "request_id": "page-1",
+        "request": { "subtype": "set_model", "model": "haiku" },
+    }));
+    helper.until(json!({ "type": "started" }));
+    helper.until(json!({ "type": "page_input" }));
 }

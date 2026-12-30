@@ -13,6 +13,8 @@ impl Settings {
         let effort = self.effort.as_ref();
         let mode = self.mode.as_ref();
         let requests = [
+            // Its answer lists the models and slash commands.
+            Some(json!({ "subtype": "initialize" })),
             model.map(|model| json!({ "subtype": "set_model", "model": model })),
             effort.map(|effort| {
                 json!({ "subtype": "apply_flag_settings", "settings": { "effortLevel": effort } })

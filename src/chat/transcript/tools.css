@@ -1,0 +1,48 @@
+.better-claude .tool .head { display: flex; gap: var(--space-s); align-items: baseline; }
+.better-claude .tool .head + * { margin-top: var(--space-xs); }
+
+.better-claude .tool .state {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: 50%;
+  background: var(--status-working);
+}
+.better-claude .tool.done .state { background: var(--good); }
+.better-claude .tool.failed .state { background: var(--bad); }
+
+.better-claude .tool .about {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.better-claude .result { margin-top: var(--space-xs); }
+.better-claude .result pre { background: none; color: var(--text-secondary); }
+
+.better-claude .folded summary { list-style: none; }
+.better-claude .folded summary::-webkit-details-marker { display: none; }
+.better-claude .folded[open] .more { display: none; }
+.better-claude .folded[open] summary pre {
+  padding-bottom: 0;
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.better-claude .folded[open] > pre {
+  padding-top: 0;
+  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.better-claude :is(.more, .diff summary) { color: var(--text-secondary); font: var(--font-small); }
+
+.better-claude .diff pre { padding: var(--space-xs) 0; }
+.better-claude .diff pre div { width: max-content; min-width: 100%; padding: 0 var(--space-m); }
+.better-claude .diff .same { color: var(--text-secondary); }
+.better-claude .diff .added { background: color-mix(in srgb, transparent, var(--good) 14%); }
+.better-claude .diff .removed { background: color-mix(in srgb, transparent, var(--bad) 14%); }
+
+.better-claude .todos { margin: 0; padding: 0; list-style: none; }
+.better-claude .todos .completed { color: var(--text-secondary); }

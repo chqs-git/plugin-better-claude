@@ -1,3 +1,5 @@
+> {"type":"control_request","request_id":"setup-initialize","request":{"subtype":"initialize"}}
+{"type":"control_response","response":{"subtype":"success","request_id":"setup-initialize","response":{"commands":[{"name":"compact","description":"Free up context","argumentHint":""}],"models":[{"value":"haiku","resolvedModel":"claude-haiku-5-5","displayName":"Haiku 5.5","supportsEffort":true,"supportedEffortLevels":["low","medium","high"]},{"value":"default","resolvedModel":"claude-opus-5-5","displayName":"Default (recommended)","supportsEffort":true,"supportedEffortLevels":["low","high"]}],"account":{"email":"me@example.com"},"current_permission_mode":"default"}}}
 > {"type":"control_request","request_id":"setup-get_settings","request":{"subtype":"get_settings"}}
 {"type":"control_response","response":{"subtype":"success","request_id":"setup-get_settings","response":{"effective":{"env":{"TOKEN":"secret"}}}}}
 > {"type":"user","message":{"role":"user","content":"/clear"}}
