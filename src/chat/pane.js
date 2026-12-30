@@ -71,6 +71,14 @@ export function chatPanes(modulo) {
       type: 'control_response', response: { subtype: 'success', request_id: id, response },
     }));
 
+    const askFile = (file) => attempt(async () => {
+      await start();
+      await helper.send({ type: 'file', file });
+    });
+
+    // A helper that is not running follows nothing.
+    const dropFile = (file) => helper.send({ type: 'drop_file', file }).catch(() => {});
+
     const askSession = () => attempt(async () => {
       if (conversation.activity) throw new Error('Stop the reply before you resume another session.');
       await start();
@@ -121,6 +129,12 @@ export function chatPanes(modulo) {
         { name: 'clear', description: 'Clear the conversation and start a new session', run: clear },
       ],
       openLink: (url) => modulo.panes.open({ type: 'web', options: { url } }),
+      openFrame(frame) {
+        if (!modulo.frames) throw new Error('This modulo is too old to show this. Update it.');
+        return modulo.frames.open(frame);
+      },
+      askFile,
+      dropFile,
       savePlace: (place) => save({ place }),
     });
     views.add(view);
@@ -176,6 +190,12 @@ export function chatPanes(modulo) {
           if (isCaughtUp && isAskingSession) offerSessions(message.sessions);
           return;
         }
+        if (message.type === 'file') {
+          view.takeFile(message);
+          return;
+        }
+        // It may be a new helper, which follows no files yet.
+        if (message.type === 'started' && isCaughtUp) view.askFilesAgain();
         conversation.take(message);
         askSettingsAfter(message);
         show();
@@ -196,6 +216,7 @@ export function chatPanes(modulo) {
     return {
       focus: view.focus,
       drop: view.drop,
+      restyle: view.restyle,
       update(changed) {
         if (isAskingFolder && changed.folder) chooseFolder(changed.folder);
         else if (isAskingFolder) Object.assign(options, changed);

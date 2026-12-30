@@ -11,6 +11,7 @@ use std::thread;
 
 use serde_json::{json, Value};
 
+use crate::files::Files;
 use crate::{history, lines};
 use claude::{Claude, Ended, Events};
 pub use settings::Settings;
@@ -26,6 +27,7 @@ pub struct Options {
 
 struct Chat {
     folder: PathBuf,
+    files: Files,
     program: PathBuf,
     // What to resume when Claude has to be started again.
     session: Option<String>,
@@ -42,8 +44,10 @@ struct Chat {
 type SharedChat = Arc<Mutex<Chat>>;
 
 pub fn run(options: Options) -> io::Result<()> {
+    let folder = std::env::current_dir()?;
     let chat = Arc::new(Mutex::new(Chat {
-        folder: std::env::current_dir()?,
+        files: Files::follow(&folder),
+        folder,
         program: find::claude().ok_or_else(|| io::Error::other(find::MISSING))?,
         session: options.resume,
         is_session_gone: false,
@@ -150,6 +154,16 @@ fn take_from_page(shared: &SharedChat, message: Value) -> Result<(), String> {
             let entries = history::entries(&folder, id)
                 .map_err(|error| format!("could not read the session “{id}”: {error}"))?;
             lines::write(&json!({ "type": "history", "id": id, "entries": entries }));
+            Ok(())
+        }
+        Some("file") => {
+            let file = message["file"].as_str().ok_or("which file?")?;
+            shared.lock().unwrap().files.add(file);
+            Ok(())
+        }
+        Some("drop_file") => {
+            let file = message["file"].as_str().ok_or("which file?")?;
+            shared.lock().unwrap().files.drop(file);
             Ok(())
         }
         _ => Err(format!("unknown message: {}", message["type"])),

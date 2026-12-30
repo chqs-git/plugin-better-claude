@@ -26,9 +26,10 @@ export async function readImage(blob) {
   return { canvas, source: encode(canvas) };
 }
 
+export const bytesOf = (data) => Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+
 export function imageOf({ media_type: type, data }) {
   const canvas = el('canvas', { role: 'img', ariaLabel: 'Image' });
-  const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
-  draw(new Blob([bytes], { type }), canvas).catch(() => canvas.replaceWith('[image]'));
+  draw(new Blob([bytesOf(data)], { type }), canvas).catch(() => canvas.replaceWith('[image]'));
   return canvas;
 }

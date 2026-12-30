@@ -5,10 +5,10 @@ import { toolCard } from './tools.js';
 
 const builders = {
   user: ({ text, images }) => [text && el('p', { textContent: text }), ...images.map(imageOf)],
-  text: ({ text }) => [markdown(text)],
+  text: ({ text }, blocks) => [markdown(text, blocks)],
   thinking: ({ text }) => [el('details', {}, el('summary', { textContent: 'Thinking' }), markdown(text))],
-  tool: (entry) => [toolCard(entry)],
+  tool: (entry, blocks) => [toolCard(entry, blocks)],
   note: ({ text }) => [el('p', { textContent: text })],
 };
 
-export const entryNode = (entry) => el('div', { className: `entry ${entry.type}` }, ...builders[entry.type](entry));
+export const entryNode = (entry, blocks) => el('div', { className: `entry ${entry.type}` }, ...builders[entry.type](entry, blocks));

@@ -1,5 +1,6 @@
 mod arguments;
 mod chat;
+mod files;
 mod history;
 mod lines;
 
