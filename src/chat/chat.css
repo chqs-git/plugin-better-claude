@@ -1,47 +1,57 @@
+@import 'transcript/transcript.css';
+@import 'transcript/markdown.css';
+@import 'transcript/tools.css';
+@import 'prompt/prompt.css';
+
 .better-claude {
   display: flex;
   flex-direction: column;
   height: 100%;
-  color: var(--text);
   background: var(--stage);
+  color: var(--text);
   font: var(--font-shell);
 }
 
-.better-claude-log {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-m);
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-.better-claude-log p {
-  margin: 0 0 var(--space-m);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.better-claude-log .user {
-  padding: var(--space-s) var(--space-m);
-  border-radius: var(--radius);
-  background: var(--row-selected);
-}
-
-.better-claude-log .note {
+.better-claude .activity {
+  display: flex;
+  gap: var(--space-m);
+  align-items: center;
+  padding: var(--space-xs) var(--space-m);
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-.better-claude :is(input, textarea) {
+.better-claude .stop {
+  padding: 0 var(--space-s);
+  border-radius: var(--radius);
+  color: var(--accent);
+}
+.better-claude .stop:hover { background: var(--row-hover); }
+
+.better-claude .pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+}
+
+.better-claude select {
+  max-width: 100%;
+  margin: 0;
+  padding: 0 var(--space-s);
+  border: none;
+  border-radius: var(--radius);
+  appearance: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--font-small);
+}
+.better-claude select:hover { background: var(--row-hover); color: var(--text); }
+
+.better-claude .folder {
   margin: 0 var(--space-m) var(--space-m);
   padding: var(--space-s) var(--space-m);
   border: var(--line) solid var(--divider);
   border-radius: var(--radius);
-  color: inherit;
   background: transparent;
-  font: inherit;
-  resize: none;
-}
-
-.better-claude [hidden] {
-  display: none;
 }

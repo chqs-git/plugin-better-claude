@@ -1,0 +1,45 @@
+.better-claude .markdown .block:not(:last-child) { margin-bottom: var(--space-s); }
+.better-claude .markdown :is(p, ul, ol, blockquote, pre, h1, h2, h3, h4, h5, h6) { margin: 0; }
+.better-claude .markdown :is(h1, h2, h3, h4, h5, h6) { font: var(--font-shell); font-weight: bold; }
+.better-claude .markdown :is(h1, h2) { font: var(--font-large); font-weight: bold; }
+.better-claude .markdown :is(ul, ol) { padding-left: var(--space-l); }
+.better-claude .markdown li > p + p { margin-top: var(--space-s); }
+.better-claude .markdown .task { list-style: none; }
+.better-claude .markdown .task > input { margin: 0 var(--space-xs) 0 0; }
+.better-claude .markdown a { color: var(--accent); }
+
+.better-claude .markdown blockquote {
+  padding-left: var(--space-m);
+  border-left: var(--focus-ring) solid var(--divider);
+  color: var(--text-secondary);
+}
+
+.better-claude .markdown hr { border: none; border-top: var(--line) solid var(--divider); }
+
+.better-claude .markdown :not(pre) > code {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius);
+  background: var(--row-hover);
+  font: var(--font-code);
+}
+
+.better-claude pre {
+  margin: 0;
+  overflow-x: auto;
+  padding: var(--space-s) var(--space-m);
+  border: var(--line) solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  font: var(--font-code);
+  overflow-wrap: normal;
+}
+.better-claude pre code { font: inherit; }
+
+.better-claude .table { overflow-x: auto; }
+.better-claude table { border-collapse: collapse; }
+.better-claude :is(th, td) {
+  padding: var(--space-xs) var(--space-s);
+  border-bottom: var(--line) solid var(--divider);
+  overflow-wrap: normal;
+  text-align: left;
+}

@@ -1,65 +1,65 @@
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
+import { el, isComposing } from '../lib/dom.js';
+import { createActivity } from './activity.js';
+import { createFolderField } from './folderField.js';
+import { createPickers } from './pickers.js';
+import { createPrompt } from './prompt/prompt.js';
+import { createTranscript } from './transcript/transcript.js';
 
-// WebKit ends a composition before the Enter that accepts it, which then only has this key code.
-const isComposing = (event) => event.isComposing || event.keyCode === 229;
-
-// `send` and `chooseFolder` give false when they did not succeed.
-export function createView(element, { send, chooseFolder }) {
-  const log = el('div', { className: 'better-claude-log', role: 'log' });
-  const live = el('p', { className: 'claude' });
-  const prompt = el('textarea', { rows: 3, ariaLabel: 'Message to Claude', placeholder: 'Message Claude' });
-  const folder = el('input', { hidden: true, ariaLabel: 'Folder for Claude', placeholder: 'Folder to work in, like /Users/me/app' });
-  let drawn = 0;
-  let isAtEnd = true;
-  let scrollTop = 0;
-
-  function onEnter(field, act) {
-    field.addEventListener('keydown', async (event) => {
-      if (event.key !== 'Enter' || event.shiftKey || isComposing(event)) return;
-      event.preventDefault();
-      const text = field.value.trim();
-      if (!text) return;
-      field.value = '';
-      if (!(await act(text)) && !field.value) field.value = text;
-    });
-  }
-  onEnter(prompt, send);
-  onEnter(folder, chooseFolder);
-
-  log.addEventListener('scroll', () => {
-    if (!log.clientHeight) return;
-    scrollTop = log.scrollTop;
-    isAtEnd = log.scrollHeight - scrollTop - log.clientHeight < 40;
+export function createView(element, { place, send, tell, stop, change, ownCommands, chooseFolder, openLink, savePlace }) {
+  const transcript = createTranscript({ place, openLink, savePlace });
+  const activity = createActivity({ stop });
+  const pickers = createPickers({ change });
+  const folder = createFolderField({ chooseFolder });
+  const prompt = createPrompt({
+    ownCommands,
+    tell,
+    send(content) {
+      transcript.follow();
+      return send(content);
+    },
   });
-  const restoreScroll = () => {
-    log.scrollTop = isAtEnd ? log.scrollHeight : scrollTop;
-  };
-  // A pane loses its scroll position while its tab is not shown.
-  new ResizeObserver(restoreScroll).observe(log);
+  const message = el('div', { className: 'message' }, prompt.element, pickers.element);
+  const root = el('div', { className: 'better-claude' }, transcript.element, activity.element, folder.element, message);
+  let isWorking = false;
+  let drawing;
 
-  const field = () => (folder.hidden ? prompt : folder);
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isWorking || isComposing(event)) return;
+    event.preventDefault();
+    stop();
+  });
+  element.append(root);
 
-  element.append(el('div', { className: 'better-claude' }, log, folder, prompt));
+  const field = () => (folder.element.hidden ? prompt : folder);
+
+  function draw(conversation) {
+    isWorking = Boolean(conversation.activity);
+    transcript.draw(conversation);
+    activity.draw(conversation.activity);
+    pickers.draw(conversation);
+    prompt.draw(conversation);
+  }
 
   return {
     focus: () => field().focus(),
+    drop: (paths) => (folder.element.hidden ? prompt.insertPaths(paths) : folder.fill(paths[0])),
+    offer: prompt.offer,
+    follow: transcript.follow,
     askFolder(isAsking) {
-      const hadFocus = field() === document.activeElement;
-      folder.hidden = !isAsking;
-      prompt.hidden = isAsking;
+      const hadFocus = root.contains(document.activeElement);
+      folder.element.hidden = !isAsking;
+      message.hidden = isAsking;
       if (hadFocus) field().focus();
     },
-    draw({ entries, live: text }) {
-      live.remove();
-      for (const entry of entries.slice(drawn)) log.append(el('p', { className: entry.from, textContent: entry.text }));
-      drawn = entries.length;
-      live.textContent = text;
-      if (text) log.append(live);
-      if (isAtEnd) restoreScroll();
+    // Many messages can come between two frames.
+    draw(conversation) {
+      cancelAnimationFrame(drawing);
+      drawing = requestAnimationFrame(() => draw(conversation));
+    },
+    end() {
+      cancelAnimationFrame(drawing);
+      transcript.end();
+      activity.end();
     },
   };
 }

@@ -3,7 +3,7 @@ mod find;
 mod settings;
 mod status;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -15,6 +15,8 @@ use crate::{history, lines};
 use claude::{Claude, Ended, Events};
 pub use settings::Settings;
 use status::Status;
+
+const PUBLIC_FIELDS: [&str; 4] = ["applied", "commands", "current_permission_mode", "models"];
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Options {
@@ -28,9 +30,11 @@ struct Chat {
     // What to resume when Claude has to be started again.
     session: Option<String>,
     is_session_gone: bool,
-    // The ids of the requests whose answers hold the user's settings.
-    settings_requests: HashSet<String>,
+    // The ids of the requests whose answers hold the user's settings or account.
+    private_requests: HashSet<String>,
     settings: Settings,
+    // By id, the requests of the page that Claude has not answered yet: it can refuse a setting.
+    asked: HashMap<String, Value>,
     status: Status,
     claude: Option<Claude>,
 }
@@ -43,8 +47,9 @@ pub fn run(options: Options) -> io::Result<()> {
         program: find::claude().ok_or_else(|| io::Error::other(find::MISSING))?,
         session: options.resume,
         is_session_gone: false,
-        settings_requests: HashSet::new(),
+        private_requests: HashSet::new(),
         settings: options.settings,
+        asked: HashMap::new(),
         status: Status::default(),
         claude: None,
     }));
@@ -61,7 +66,7 @@ pub fn run(options: Options) -> io::Result<()> {
 fn start_claude(shared: &SharedChat, chat: &mut Chat) -> io::Result<()> {
     let setup = chat.settings.requests();
     for request in &setup {
-        chat.note_settings_request(request);
+        chat.note_private_request(request);
     }
     let started = claude::start(&chat.program, &chat.folder, chat.session.as_deref(), setup)?;
     chat.claude = Some(started.claude);
@@ -115,14 +120,15 @@ fn report_failure(problem: &str) {
 
 fn take_from_page(shared: &SharedChat, message: Value) -> Result<(), String> {
     match message["type"].as_str() {
-        Some("user") => {
+        // A setting changed while Claude is not running starts it too, or the change would be lost.
+        Some("user" | "control_request") => {
             let mut chat = shared.lock().unwrap();
             if chat.claude.is_none() {
                 start_claude(shared, &mut chat).map_err(could_not_start)?;
             }
             chat.pass_on(message)
         }
-        Some("control_request" | "control_response") => shared.lock().unwrap().pass_on(message),
+        Some("control_response") => shared.lock().unwrap().pass_on(message),
         Some("sessions") => {
             let folder = shared.lock().unwrap().folder.clone();
             lines::write(&json!({ "type": "sessions", "sessions": history::sessions(&folder) }));
@@ -145,8 +151,13 @@ impl Chat {
         if self.claude.is_none() {
             return Err("Claude is not running".into());
         }
-        self.settings.note(&message);
-        self.note_settings_request(&message);
+        if message["type"] == "control_request" {
+            self.asked.insert(
+                message["request_id"].to_string(),
+                message["request"].clone(),
+            );
+        }
+        self.note_private_request(&message);
         // Every window learns from this what was sent or answered in another one.
         lines::write(&json!({ "type": "page_input", "message": message }));
         self.deliver(message)
@@ -160,7 +171,7 @@ impl Chat {
     }
 
     fn take_from_claude(&mut self, mut event: Value) {
-        self.hide_user_settings(&mut event);
+        self.hide_private_answer(&mut event);
         lines::write(&event);
         // Only a reply proves that the session was saved, so that it can be resumed.
         if event["type"] == "assistant" {
@@ -179,24 +190,39 @@ impl Chat {
         if let Some(mode) = event["permissionMode"].as_str() {
             self.settings.mode = Some(mode.into());
         }
+        self.note_answer(&event);
         self.status.note_claude(&event);
     }
 
-    fn note_settings_request(&mut self, message: &Value) {
-        if message["request"]["subtype"] == "get_settings" {
-            self.settings_requests
+    fn note_answer(&mut self, event: &Value) {
+        if event["type"] != "control_response" {
+            return;
+        }
+        let answer = &event["response"];
+        let request = self.asked.remove(&answer["request_id"].to_string());
+        if let Some(request) = request.filter(|_| answer["subtype"] == "success") {
+            self.settings.note(&request);
+        }
+    }
+
+    fn note_private_request(&mut self, message: &Value) {
+        let subtype = &message["request"]["subtype"];
+        if subtype == "get_settings" || subtype == "initialize" {
+            self.private_requests
                 .insert(message["request_id"].to_string());
         }
     }
 
     // They can hold keys and tokens, and all that is written here is kept in a log.
-    fn hide_user_settings(&self, event: &mut Value) {
+    fn hide_private_answer(&self, event: &mut Value) {
         let id = event["response"]["request_id"].to_string();
-        if event["type"] != "control_response" || !self.settings_requests.contains(&id) {
+        if event["type"] != "control_response" || !self.private_requests.contains(&id) {
             return;
         }
         if let Some(answer) = event.pointer_mut("/response/response") {
-            *answer = json!({ "applied": answer["applied"] });
+            if let Some(fields) = answer.as_object_mut() {
+                fields.retain(|name, _| PUBLIC_FIELDS.contains(&name.as_str()));
+            }
         }
     }
 }

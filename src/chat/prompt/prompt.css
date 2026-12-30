@@ -1,0 +1,43 @@
+.better-claude .message {
+  flex: none;
+  margin: 0 var(--space-m) var(--space-m);
+  border: var(--line) solid var(--divider);
+  border-radius: var(--radius);
+}
+.better-claude .message:focus-within { border-color: var(--text-faint); }
+
+.better-claude textarea {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+  margin: 0;
+  padding: var(--space-s) var(--space-m);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+.better-claude :is(textarea, .folder)::placeholder { color: var(--text-secondary); }
+
+.better-claude .choices {
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: var(--space-xs);
+  border-bottom: var(--line) solid var(--divider);
+}
+.better-claude .choices > div {
+  display: flex;
+  gap: var(--space-m);
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+.better-claude .choices > div:hover { background: var(--row-hover); }
+.better-claude .choices > [aria-selected='true'] { background: var(--row-selected); }
+.better-claude .choices .label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.better-claude .choices .hint { flex: 1; overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; }
+
+.better-claude .attachments { display: flex; flex-wrap: wrap; gap: var(--space-s); padding: var(--space-s) var(--space-m) 0; }
+.better-claude .attachments canvas { display: block; max-width: 96px; max-height: 64px; border-radius: var(--radius); }

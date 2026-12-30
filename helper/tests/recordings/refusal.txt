@@ -1,0 +1,6 @@
+> {"type":"control_request","request_id":"setup-initialize","request":{"subtype":"initialize"}}
+{"type":"control_response","response":{"subtype":"success","request_id":"setup-initialize","response":{}}}
+> {"type":"control_request","request_id":"setup-get_settings","request":{"subtype":"get_settings"}}
+{"type":"control_response","response":{"subtype":"success","request_id":"setup-get_settings","response":{}}}
+> {"type":"control_request","request_id":"page-1","request":{"subtype":"set_permission_mode","mode":"auto"}}
+{"type":"control_response","response":{"subtype":"error","request_id":"page-1","error":"refused"}}

@@ -13,6 +13,8 @@ impl Settings {
         let effort = self.effort.as_ref();
         let mode = self.mode.as_ref();
         let requests = [
+            // Its answer lists the models and slash commands.
+            Some(json!({ "subtype": "initialize" })),
             model.map(|model| json!({ "subtype": "set_model", "model": model })),
             effort.map(|effort| {
                 json!({ "subtype": "apply_flag_settings", "settings": { "effortLevel": effort } })
@@ -31,9 +33,8 @@ impl Settings {
             .collect()
     }
 
-    // Keeps what the page changes, for when Claude has to be started again.
-    pub fn note(&mut self, message: &Value) {
-        let request = &message["request"];
+    // Keeps what the page changed, for when Claude has to be started again.
+    pub fn note(&mut self, request: &Value) {
         let text = |value: &Value| value.as_str().map(String::from);
         match request["subtype"].as_str() {
             Some("set_model") => self.model = text(&request["model"]),
