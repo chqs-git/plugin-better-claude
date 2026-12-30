@@ -67,6 +67,10 @@ export function chatPanes(modulo) {
 
     const stop = () => attempt(() => helper.send(controlRequest({ subtype: 'interrupt' })));
 
+    const answer = ({ id }, response) => attempt(() => helper.send({
+      type: 'control_response', response: { subtype: 'success', request_id: id, response },
+    }));
+
     const askSession = () => attempt(async () => {
       if (conversation.activity) throw new Error('Stop the reply before you resume another session.');
       await start();
@@ -108,6 +112,7 @@ export function chatPanes(modulo) {
       send,
       tell,
       stop,
+      answer,
       change,
       chooseFolder,
       ownCommands: [

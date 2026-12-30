@@ -1,0 +1,48 @@
+/* In a short pane the details shrink first, and the choices stay in view. */
+.better-claude .approval {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 var(--space-m) var(--space-m);
+  border: var(--line) solid var(--status-blocked);
+  border-radius: var(--radius);
+  outline: none;
+}
+.better-claude .approval:focus-within { box-shadow: 0 0 0 var(--line) var(--status-blocked); }
+
+.better-claude .approval .title { display: flex; gap: var(--space-m); justify-content: space-between; padding: var(--space-s) var(--space-m); }
+.better-claude .approval .way { color: var(--text-secondary); font: var(--font-small); }
+.better-claude .approval:focus-within .way { visibility: hidden; }
+
+.better-claude .approval[hidden] { display: none; }
+.better-claude .approval > * { flex: none; }
+
+.better-claude .approval > .about-approval {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  max-height: 30vh;
+  padding: 0 var(--space-m) var(--space-xs);
+  overflow-wrap: anywhere;
+}
+.better-claude .about-approval > * + * { margin-top: var(--space-s); }
+.better-claude .about-approval p { margin: 0; white-space: pre-wrap; }
+.better-claude .about-approval > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* All that is granted has to be read before it is chosen. */
+.better-claude .approval .choices { border-bottom: none; }
+.better-claude .approval .choices > div { white-space: normal; overflow-wrap: anywhere; }
+
+.better-claude .approval > input {
+  width: 100%;
+  margin: 0;
+  padding: var(--space-s) var(--space-m);
+  border: none;
+  border-top: var(--line) solid var(--divider);
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}

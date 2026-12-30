@@ -20,6 +20,7 @@ export function createAttachments({ tell }) {
     add(blob) {
       reading = reading.then(async () => set([...images, await readImage(blob)])).catch(tell);
     },
+    isEmpty: () => !images.length,
     // Waits for what was only just pasted.
     async take() {
       await reading;

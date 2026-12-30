@@ -1,6 +1,6 @@
-import { el } from '../../lib/dom.js';
+import { el } from '../lib/dom.js';
 
-// A list above the message box, which keeps the keyboard. A choice has a `label`, a `hint` and what to `run`.
+// A list that leaves the keyboard to what it belongs to. A choice has a `label`, a `hint` and what to `run`.
 export function createChoices() {
   const element = el('div', { className: 'choices', role: 'listbox', hidden: true });
   let choices = [];
@@ -12,16 +12,22 @@ export function createChoices() {
     element.children[selected]?.scrollIntoView({ block: 'nearest' });
   }
 
-  function show(next) {
+  function pick(index) {
+    if (!choices[index]) return;
+    select(index);
+    choices[index].run();
+  }
+
+  function show(next, at = 0) {
     choices = next;
     element.hidden = !choices.length;
-    element.replaceChildren(...choices.map(({ label, hint, run }) => el('div', {
+    element.replaceChildren(...choices.map(({ label, hint }, index) => el('div', {
       role: 'option',
-      // Or the message box would lose the keyboard.
+      // Or what has the keyboard would lose it.
       onpointerdown: (event) => event.preventDefault(),
-      onclick: run,
+      onclick: () => pick(index),
     }, el('span', { className: 'label', textContent: label }), hint && el('span', { className: 'hint', textContent: hint }))));
-    select(0);
+    select(at);
   }
 
   return {
@@ -30,5 +36,6 @@ export function createChoices() {
     isOpen: () => choices.length > 0,
     move: (step) => select((selected + step + choices.length) % choices.length),
     current: () => choices[selected],
+    pick,
   };
 }

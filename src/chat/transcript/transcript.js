@@ -6,7 +6,7 @@ const SAVE_PLACE_MS = 500;
 const END_PX = 8;
 
 // `place` is an entry and how far the view is scrolled past its top, or null at the end, which is then followed.
-export function createTranscript({ place, openLink, savePlace }) {
+export function createTranscript({ place, savePlace }) {
   const list = el('div', { className: 'entries' });
   const live = createMarkdown();
   const liveEntry = el('div', { className: 'entry text live', hidden: true }, live.element);
@@ -56,16 +56,6 @@ export function createTranscript({ place, openLink, savePlace }) {
   const grown = new ResizeObserver(() => { if (!place) moveToPlace(); });
   grown.observe(list);
   grown.observe(liveEntry);
-
-  function onLink(event) {
-    const link = event.target.closest('a');
-    if (!link) return;
-    // The app's own page would go there otherwise.
-    event.preventDefault();
-    if (event.type === 'click') openLink(link.href);
-  }
-  element.addEventListener('click', onLink);
-  element.addEventListener('auxclick', onLink);
 
   function drawEntries(entries) {
     const next = entries.map((entry, index) => {

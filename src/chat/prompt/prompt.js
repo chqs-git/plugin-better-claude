@@ -1,6 +1,6 @@
 import { el, isComposing } from '../../lib/dom.js';
+import { createChoices } from '../choices.js';
 import { createAttachments } from './attachments.js';
-import { createChoices } from './choices.js';
 import { createRecall } from './recall.js';
 
 const TYPED_COMMAND = /^\/([^\s/]*)$/;
@@ -130,6 +130,7 @@ export function createPrompt({ send, tell, ownCommands }) {
   return {
     element: el('div', { className: 'prompt' }, choices.element, attachments.element, field),
     focus: () => field.focus(),
+    isUnused: () => !field.value && !offered && attachments.isEmpty(),
     insertPaths(paths) {
       const before = field.value.slice(0, field.selectionStart);
       const gap = before && !/\s$/.test(before) ? ' ' : '';

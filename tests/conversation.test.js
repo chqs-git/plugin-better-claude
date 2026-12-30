@@ -60,11 +60,24 @@ test('a tool call gets its result, and only its entry changes', () => {
   });
 });
 
-test('an approval and an interrupt are said', () => {
-  const notes = (name) => play(recorded(name)).entries.filter(({ type }) => type === 'note');
+test('an interrupt is said', () => {
+  assert.equal(play(recorded('interrupt')).entries.filter(({ type }) => type === 'note').length, 1);
+});
 
-  assert.match(notes('approval')[0].text, /approval to use Bash/);
-  assert.equal(notes('interrupt').length, 1);
+test('an approval is open until it is answered in any window, withdrawn, or Claude has ended', () => {
+  const messages = recorded('approval');
+  const asked = messages.findIndex(({ type }) => type === 'control_request');
+  const open = () => play(messages.slice(0, asked + 1));
+
+  const [approval] = open().approvals;
+  assert.equal(approval.tool, 'Bash');
+  assert.equal(approval.suggestions.length, 3);
+  const endings = [messages[asked + 1], { type: 'control_cancel_request', request_id: approval.id }, { type: 'exited' }];
+  for (const ending of endings) {
+    const conversation = open();
+    conversation.take(ending);
+    assert.deepEqual(conversation.approvals, []);
+  }
 });
 
 test('a session that is gone or cleared is forgotten', () => {
@@ -148,4 +161,14 @@ test('the activity counts from the start of the turn', () => {
   assert.deepEqual(conversation.activity, { verb: 'Waiting for you', since: 1, tokens: 0 });
   conversation.take({ type: 'status', state: 'done', since: 3 });
   assert.equal(conversation.activity, null);
+});
+
+test('an approval Claude is careful about is marked, and grants nothing lasting', () => {
+  const request = { subtype: 'can_use_tool', tool_name: 'Bash', input: {}, permission_suggestions: [{ type: 'addRules' }] };
+  const approvalOf = (flags) => play([{ type: 'control_request', request_id: 'a', request: { ...request, ...flags } }]).approvals[0];
+
+  assert.equal(approvalOf({}).needsCare, false);
+  assert.equal(approvalOf({}).suggestions.length, 1);
+  assert.equal(approvalOf({ default_to_no: true }).needsCare, true);
+  assert.deepEqual(approvalOf({ suppress_always_allow_rule: true }).suggestions, []);
 });

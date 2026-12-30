@@ -292,3 +292,33 @@ fn a_setting_claude_refused_is_not_given_again() {
     let received = helper.received("refusal");
     assert_eq!(received[4]["request"]["subtype"], "get_settings");
 }
+
+#[test]
+fn only_the_first_answer_reaches_claude() {
+    let mut helper = Helper::start("late-answer", &SETTINGS, &[("STAY", "1")]);
+    helper.say("make a note");
+    let seen = helper.until(status("blocked"));
+    let request = seen
+        .iter()
+        .find(|message| message["type"] == "control_request")
+        .unwrap();
+    helper.send(allow(request));
+    helper.send(allow(request));
+    helper.send(json!({ "type": "dance" }));
+
+    let seen = helper.until(json!({ "type": "failed" }));
+    let answers = seen.iter().filter(|message| {
+        message["type"] == "page_input" && message["message"]["type"] == "control_response"
+    });
+    assert_eq!(answers.count(), 1);
+}
+
+#[test]
+fn a_request_no_window_can_answer_is_refused() {
+    let helper = Helper::start("elicitation", &[], &[("RECORDING", "elicitation")]);
+    helper.until(json!({ "type": "exited" }));
+    let received = helper.received("elicitation");
+    let answer = &received.last().unwrap()["response"];
+    assert_eq!(answer["request_id"], "ask-1");
+    assert_eq!(answer["subtype"], "error");
+}

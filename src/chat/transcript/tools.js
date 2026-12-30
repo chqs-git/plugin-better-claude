@@ -21,10 +21,10 @@ function folded(text) {
     code(lines.slice(PREVIEW_LINES).join('\n')));
 }
 
-function diff(before = '', after = '') {
+function diff(before = '', after = '', isWhole = false) {
   const lines = lineDiff(before, after);
   const count = (wanted) => lines.filter(({ sign }) => sign === wanted).length;
-  return el('details', { className: 'diff', open: lines.length <= SHOWN_DIFF_LINES },
+  return el('details', { className: 'diff', open: isWhole || lines.length <= SHOWN_DIFF_LINES },
     el('summary', { textContent: `${count('+')} added, ${count('-')} removed` }),
     el('pre', {}, ...lines.map(({ sign, text }) => el('div', { className: SIGNS[sign], textContent: `${sign} ${text}` }))));
 }
@@ -38,14 +38,31 @@ const bodies = {
   Bash: ({ command }) => folded(command ?? ''),
   ExitPlanMode: ({ plan }) => markdown(plan ?? ''),
   TodoWrite: ({ todos: items }) => todos(items ?? []),
+  AskUserQuestion: ({ questions }) => el('div', {}, ...questions.map(({ question }) => el('div', { textContent: question }))),
+};
+
+const wholeBodies = {
+  ...bodies,
+  Edit: (input) => diff(input.old_string, input.new_string, true),
+  Write: ({ content }) => diff('', content, true),
+  Bash: ({ command }) => code(command),
+};
+
+// The fields of the input that the bodies show.
+const BODY_FIELDS = {
+  Edit: ['old_string', 'new_string'],
+  Write: ['content'],
+  Bash: ['command'],
+  ExitPlanMode: ['plan', 'planFilePath'],
+  TodoWrite: ['todos'],
 };
 
 // Claude can get the types of its input wrong, and an error here would turn the whole plugin off.
-function bodyOf(name, input) {
+function bodyOf(build, input, fallback = folded) {
   try {
-    return bodies[name](input);
+    return build(input);
   } catch {
-    return folded(JSON.stringify(input, null, 2));
+    return fallback(JSON.stringify(input, null, 2));
   }
 }
 
@@ -56,6 +73,18 @@ function aboutOf(name, input) {
   return known ?? (Object.keys(input).length ? JSON.stringify(input) : '');
 }
 
+const fieldText = ([name, value]) => `${name}: ${typeof value === 'string' ? value : JSON.stringify(value, null, 2)}`;
+
+// For an approval, which must not leave out or fold away what is asked.
+export function wholeInput(name, input) {
+  const inBody = Object.hasOwn(BODY_FIELDS, name) ? BODY_FIELDS[name] : [];
+  const rest = Object.entries(input).filter(([field]) => !inBody.includes(field));
+  return [
+    ...(rest.length ? [code(rest.map(fieldText).join('\n'))] : []),
+    ...(inBody.length ? [bodyOf(wholeBodies[name], input, code)] : []),
+  ];
+}
+
 export function toolCard({ name, input, state, result }) {
   const about = String(aboutOf(name, input));
   const showsResult = result && (state === 'failed' || !HIDES_RESULT.has(name));
@@ -64,6 +93,6 @@ export function toolCard({ name, input, state, result }) {
       el('span', { className: 'state', role: 'img', ariaLabel: state }),
       el('strong', { textContent: name }),
       el('span', { className: 'about', textContent: about, title: about })),
-    Object.hasOwn(bodies, name) && bodyOf(name, input),
+    Object.hasOwn(bodies, name) && bodyOf(bodies[name], input),
     showsResult && el('div', { className: 'result' }, folded(result)));
 }

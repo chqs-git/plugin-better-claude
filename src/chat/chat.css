@@ -2,6 +2,7 @@
 @import 'transcript/markdown.css';
 @import 'transcript/tools.css';
 @import 'prompt/prompt.css';
+@import 'approval/approval.css';
 
 .better-claude {
   display: flex;

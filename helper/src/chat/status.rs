@@ -15,11 +15,22 @@ pub struct Status {
     // The last one reported.
     state: &'static str,
     waiting: HashSet<String>,
+    // How the turn ended while an approval was still open.
+    withheld: Option<Outcome>,
+}
+
+struct Outcome {
+    state: &'static str,
+    message: String,
 }
 
 impl Status {
     pub fn report_idle(&mut self) {
         self.report("idle", None, "");
+    }
+
+    pub fn is_waiting_for(&self, id: &Value) -> bool {
+        id.as_str().is_some_and(|id| self.waiting.contains(id))
     }
 
     pub fn note_page(&mut self, message: &Value) {
@@ -32,7 +43,7 @@ impl Status {
                 }
             }
             Some("control_response") => {
-                self.stop_waiting(&message["response"]["request_id"]);
+                self.note_answer(&message["response"]["request_id"]);
             }
             Some("control_request") if message["request"]["subtype"] == "interrupt" => {
                 self.is_interrupted = self.is_working;
@@ -54,11 +65,15 @@ impl Status {
                 self.report("blocked", Some(kind), tool);
             }
             // Claude no longer needs the answer, as after an interrupt.
-            Some("control_cancel_request") => self.stop_waiting(&event["request_id"]),
+            Some("control_cancel_request") => {
+                self.note_withdrawal(&event["request_id"]);
+            }
             // A message sent during a reply gets a turn of its own after the result.
             Some("system") if event["status"] == "requesting" && !self.is_working => {
                 self.is_working = true;
-                self.report("working", None, "");
+                if self.waiting.is_empty() {
+                    self.report("working", None, "");
+                }
             }
             Some("result") => {
                 let state = match event["is_error"] == true {
@@ -66,15 +81,31 @@ impl Status {
                     true => "error",
                     false => "done",
                 };
-                *self = Self::default();
-                self.report(state, None, event["result"].as_str().unwrap_or_default());
+                self.is_working = false;
+                self.is_interrupted = false;
+                // A background agent can still wait for an answer.
+                let message = event["result"].as_str().unwrap_or_default();
+                if self.waiting.is_empty() {
+                    self.withheld = None;
+                    self.report(state, None, message);
+                } else {
+                    let message = message.into();
+                    self.withheld = Some(Outcome { state, message });
+                }
             }
             _ => {}
         }
     }
 
     pub fn note_exit(&mut self) {
-        let state = if self.is_working { "error" } else { "idle" };
+        let has_failed = self
+            .withheld
+            .as_ref()
+            .is_some_and(|outcome| outcome.state == "error");
+        let state = match self.is_working || has_failed {
+            true => "error",
+            false => "idle",
+        };
         let is_told = self.state == "error";
         *self = Self::default();
         match is_told {
@@ -83,11 +114,28 @@ impl Status {
         }
     }
 
-    fn stop_waiting(&mut self, id: &Value) {
-        let was_waiting = id.as_str().is_some_and(|id| self.waiting.remove(id));
-        if was_waiting && self.waiting.is_empty() {
+    fn note_answer(&mut self, id: &Value) {
+        if self.stop_waiting(id) {
+            self.withheld = None;
             self.report("working", None, "");
         }
+    }
+
+    fn note_withdrawal(&mut self, id: &Value) {
+        if !self.stop_waiting(id) {
+            return;
+        }
+        match self.withheld.take() {
+            _ if self.is_working => self.report("working", None, ""),
+            Some(Outcome { state, message }) => self.report(state, None, &message),
+            None => self.report_idle(),
+        }
+    }
+
+    // Whether this was the last one that was waited for.
+    fn stop_waiting(&mut self, id: &Value) -> bool {
+        let was_waiting = id.as_str().is_some_and(|id| self.waiting.remove(id));
+        was_waiting && self.waiting.is_empty()
     }
 
     fn report(&mut self, state: &'static str, kind: Option<&str>, message: &str) {
@@ -176,6 +224,23 @@ mod tests {
         }));
         status.note_page(&json!({ "type": "user", "message": { "content": "yes" } }));
         assert_eq!(status.state, "blocked");
+    }
+
+    #[test]
+    fn a_background_agent_still_waits_after_the_turn_is_over() {
+        let mut status = Status::default();
+        status.note_claude(&json!({
+            "type": "control_request", "request_id": "one",
+            "request": { "subtype": "can_use_tool", "tool_name": "Bash" },
+        }));
+        status.note_claude(&json!({ "type": "result" }));
+        status.note_claude(&json!({ "type": "system", "status": "requesting" }));
+        status.note_claude(&json!({ "type": "result", "is_error": true }));
+        assert_eq!(status.state, "blocked");
+        assert!(status.is_waiting_for(&json!("one")));
+
+        status.note_claude(&json!({ "type": "control_cancel_request", "request_id": "one" }));
+        assert_eq!(status.state, "error");
     }
 
     #[test]
