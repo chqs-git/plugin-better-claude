@@ -39,14 +39,17 @@ export function createTranscript({ place, openLink, savePlace }) {
     saving = setTimeout(() => savePlace(place), SAVE_PLACE_MS);
   }
 
-  element.addEventListener('scroll', () => {
+  // A hidden pane has no sizes, and would always seem to be at the end.
+  function rememberPlace() {
     if (element.clientHeight) keepPlace(placeNow());
-  });
+  }
+
+  element.addEventListener('scroll', rememberPlace);
   // What was just unfolded stays in view, also at the end.
   element.addEventListener('click', ({ target }) => {
     if (target.closest('summary')) place = topPlace();
   });
-  element.addEventListener('toggle', () => keepPlace(placeNow()), true);
+  element.addEventListener('toggle', rememberPlace, true);
   // A pane loses its scroll position while its tab is not shown.
   const resized = new ResizeObserver(moveToPlace);
   resized.observe(element);

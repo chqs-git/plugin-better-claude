@@ -16,6 +16,12 @@ test('a text that is new, gone, the same or longer', () => {
   assert.deepEqual(diff('a\na', 'a\na\na'), [' a', ' a', '+a']);
 });
 
+test('the end of the last line is no line, unless it is what changed', () => {
+  assert.deepEqual(diff('', 'a\nb\n'), ['+a', '+b']);
+  assert.deepEqual(diff('a\n', 'b\n'), ['-a', '+b']);
+  assert.deepEqual(diff('a', 'a\n'), [' a', '+']);
+});
+
 test('a huge change still gives every line', () => {
   const lines = (name) => Array.from({ length: 3000 }, (_, index) => `${name}${index}`).join('\n');
   assert.equal(lineDiff(lines('a'), lines('b')).length, 6000);

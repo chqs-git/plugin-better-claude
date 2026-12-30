@@ -1,11 +1,11 @@
-import { el } from '../lib/dom.js';
+import { el, isComposing } from '../lib/dom.js';
 
 // `chooseFolder` gives false when it did not succeed.
 export function createFolderField({ chooseFolder }) {
   const element = el('input', { className: 'folder', hidden: true, ariaLabel: 'Folder for Claude', placeholder: 'Folder to work in, like /Users/me/app' });
 
   element.addEventListener('keydown', async (event) => {
-    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    if (event.key !== 'Enter' || isComposing(event)) return;
     event.preventDefault();
     const text = element.value.trim();
     if (!text) return;

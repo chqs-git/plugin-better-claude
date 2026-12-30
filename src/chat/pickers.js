@@ -1,5 +1,11 @@
 import { el } from '../lib/dom.js';
 
+export const SETTING_REQUESTS = {
+  model: (model) => ({ subtype: 'set_model', model }),
+  effort: (effortLevel) => ({ subtype: 'apply_flag_settings', settings: { effortLevel } }),
+  mode: (mode) => ({ subtype: 'set_permission_mode', mode }),
+};
+
 const MODES = [
   { value: 'default', label: 'Ask before edits' },
   { value: 'acceptEdits', label: 'Accept edits' },
@@ -29,9 +35,9 @@ function createPicker(label, pick) {
 const namedModels = (models) => models.filter(({ value }) => value !== 'default');
 
 export function createPickers({ change }) {
-  const model = createPicker('Model', (value) => change({ subtype: 'set_model', model: value }));
-  const effort = createPicker('Effort', (value) => change({ subtype: 'apply_flag_settings', settings: { effortLevel: value } }));
-  const mode = createPicker('Permission mode', (value) => change({ subtype: 'set_permission_mode', mode: value }));
+  const model = createPicker('Model', (value) => change(SETTING_REQUESTS.model(value)));
+  const effort = createPicker('Effort', (value) => change(SETTING_REQUESTS.effort(value)));
+  const mode = createPicker('Permission mode', (value) => change(SETTING_REQUESTS.mode(value)));
 
   return {
     element: el('div', { className: 'pickers' }, model.element, effort.element, mode.element),

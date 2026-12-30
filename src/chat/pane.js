@@ -1,4 +1,5 @@
 import { createConversation } from './conversation.js';
+import { SETTING_REQUESTS } from './pickers.js';
 import { createView } from './view.js';
 
 const SETTING_ARGUMENTS = { model: '--model', effort: '--effort', mode: '--permission-mode' };
@@ -156,6 +157,14 @@ export function chatPanes(modulo) {
       });
     }
 
+    // Claude is asked too, or what was picked here before would be saved again over it.
+    function takeOptions(changed) {
+      const asked = Object.keys(SETTING_REQUESTS).filter((name) => changed[name] && changed[name] !== options[name]);
+      const kept = Object.fromEntries(asked.map((name) => [name, options[name]]));
+      Object.assign(options, changed, kept);
+      asked.forEach((name) => change(SETTING_REQUESTS[name](changed[name])));
+    }
+
     const helper = modulo.helpers.connect(pane.id, {
       onMessage(message) {
         if (message.type === 'sessions') {
@@ -168,6 +177,8 @@ export function chatPanes(modulo) {
       },
       onCaughtUp(isRunning) {
         isCaughtUp = true;
+        // It can have died in the middle of a reply.
+        if (!isRunning) conversation.stop();
         show();
         if (!isRunning) startOrAsk();
       },
@@ -182,7 +193,8 @@ export function chatPanes(modulo) {
       drop: view.drop,
       update(changed) {
         if (isAskingFolder && changed.folder) chooseFolder(changed.folder);
-        else Object.assign(options, changed);
+        else if (isAskingFolder) Object.assign(options, changed);
+        else takeOptions(changed);
       },
       close() {
         statuses.delete(pane.id);

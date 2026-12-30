@@ -3,7 +3,7 @@ mod find;
 mod settings;
 mod status;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -33,6 +33,8 @@ struct Chat {
     // The ids of the requests whose answers hold the user's settings or account.
     private_requests: HashSet<String>,
     settings: Settings,
+    // By id, the requests of the page that Claude has not answered yet: it can refuse a setting.
+    asked: HashMap<String, Value>,
     status: Status,
     claude: Option<Claude>,
 }
@@ -47,6 +49,7 @@ pub fn run(options: Options) -> io::Result<()> {
         is_session_gone: false,
         private_requests: HashSet::new(),
         settings: options.settings,
+        asked: HashMap::new(),
         status: Status::default(),
         claude: None,
     }));
@@ -148,7 +151,12 @@ impl Chat {
         if self.claude.is_none() {
             return Err("Claude is not running".into());
         }
-        self.settings.note(&message);
+        if message["type"] == "control_request" {
+            self.asked.insert(
+                message["request_id"].to_string(),
+                message["request"].clone(),
+            );
+        }
         self.note_private_request(&message);
         // Every window learns from this what was sent or answered in another one.
         lines::write(&json!({ "type": "page_input", "message": message }));
@@ -182,7 +190,19 @@ impl Chat {
         if let Some(mode) = event["permissionMode"].as_str() {
             self.settings.mode = Some(mode.into());
         }
+        self.note_answer(&event);
         self.status.note_claude(&event);
+    }
+
+    fn note_answer(&mut self, event: &Value) {
+        if event["type"] != "control_response" {
+            return;
+        }
+        let answer = &event["response"];
+        let request = self.asked.remove(&answer["request_id"].to_string());
+        if let Some(request) = request.filter(|_| answer["subtype"] == "success") {
+            self.settings.note(&request);
+        }
     }
 
     fn note_private_request(&mut self, message: &Value) {

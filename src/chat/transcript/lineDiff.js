@@ -1,6 +1,14 @@
 const MOST_COMPARISONS = 4_000_000;
 
-const linesOf = (text) => (text ? text.split('\n') : []);
+const endsLine = (text) => text.endsWith('\n');
+
+// The end of the last line starts no other, but is shown as one when it is what changed.
+function linesOf(text, other) {
+  if (!text) return [];
+  const lines = text.split('\n');
+  return endsLine(text) && (!other || endsLine(other)) ? lines.slice(0, -1) : lines;
+}
+
 const marked = (sign) => (text) => ({ sign, text });
 
 // How many lines the ends of both texts share from each position on.
@@ -40,8 +48,8 @@ function compare(before, after) {
 }
 
 export function lineDiff(before, after) {
-  const old = linesOf(before);
-  const next = linesOf(after);
+  const old = linesOf(before, after);
+  const next = linesOf(after, before);
   const most = Math.min(old.length, next.length);
   let start = 0;
   while (start < most && old[start] === next[start]) start += 1;

@@ -8,6 +8,8 @@ const VERBS = { text: 'Writing', thinking: 'Thinking', tool_use: 'Preparing' };
 // `session` is undefined until one is known, and null when the saved one must not be resumed.
 export function createConversation() {
   let lastId = 0;
+  // The requests Claude has not answered yet: it can refuse a setting.
+  const asked = new Map();
   const conversation = {
     entries: [],
     // Kept when the conversation is cleared, for going back to earlier messages.
@@ -92,7 +94,7 @@ export function createConversation() {
     started: stopWriting,
     page_input({ message }) {
       if (message.type === 'user') addUser(textOf(message.message.content), imagesOf(message.message.content));
-      if (message.type === 'control_request') notePicked(message.request);
+      if (message.type === 'control_request') asked.set(message.request_id, message.request);
     },
     history({ id, entries }) {
       clear();
@@ -144,7 +146,10 @@ export function createConversation() {
       if (request.subtype === 'can_use_tool') note(`Claude waits for your approval to use ${request.tool_name}. This pane cannot answer that yet.`);
     },
     control_response({ response }) {
+      const request = asked.get(response.request_id);
+      asked.delete(response.request_id);
       if (response.subtype === 'error') note(response.error);
+      else if (request) notePicked(request);
       const { applied, models, commands, mode, current_permission_mode: startMode } = response.response ?? {};
       if (applied) conversation.settings = { ...conversation.settings, model: applied.model, effort: applied.effort };
       if (models) conversation.models = models;
@@ -183,10 +188,13 @@ export function createConversation() {
   };
   // Not in the helper's log, so it must not count.
   conversation.note = (text) => conversation.entries.push({ id: null, type: 'note', text });
-  conversation.end = (text) => {
+  conversation.stop = () => {
     stopWriting();
     conversation.status = null;
     conversation.activity = null;
+  };
+  conversation.end = (text) => {
+    conversation.stop();
     conversation.note(text);
   };
   return conversation;

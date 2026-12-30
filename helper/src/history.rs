@@ -12,6 +12,17 @@ const SESSION_LIMIT: usize = 50;
 const TITLE_LIMIT: usize = 80;
 const FOLDER_NAME_LIMIT: usize = 200;
 
+// What Claude Code itself adds, like the output of a slash command, starts with one of these.
+const ADDED_TAGS: [&str; 7] = [
+    "<command-",
+    "<local-command-",
+    "<bash-",
+    "<task-notification",
+    "<system-reminder",
+    "<user-prompt-submit-hook",
+    "<ide_",
+];
+
 struct Saved {
     path: PathBuf,
     modified: SystemTime,
@@ -109,8 +120,8 @@ fn title(path: &Path) -> Option<String> {
         .find_map(|entry| {
             let content = &entry["message"]["content"];
             let text = content.as_str().or_else(|| content[0]["text"].as_str())?;
-            // What Claude Code itself adds, like the output of a slash command, starts with a tag.
-            let is_typed = !text.trim().is_empty() && !text.starts_with('<');
+            let is_added = ADDED_TAGS.iter().any(|tag| text.starts_with(tag));
+            let is_typed = !text.trim().is_empty() && !is_added;
             is_typed.then(|| text.trim().chars().take(TITLE_LIMIT).collect())
         })
 }
@@ -126,7 +137,7 @@ mod tests {
         let said = [
             json!({ "type": "user", "isMeta": true, "message": { "content": "caveat" } }),
             json!({ "type": "user", "message": { "content": "<command-name>/clear</command-name>" } }),
-            json!({ "type": "user", "message": { "content": [{ "type": "text", "text": "Fix it" }] } }),
+            json!({ "type": "user", "message": { "content": [{ "type": "text", "text": "<div> is off" }] } }),
             json!({ "type": "assistant", "isSidechain": true }),
             json!({ "type": "user", "isCompactSummary": true, "message": { "content": "so far" } }),
             json!({ "type": "assistant", "message": { "content": [] } }),
@@ -139,7 +150,7 @@ mod tests {
 
         assert_eq!(
             sessions_in(&saved),
-            [json!({ "id": "a-1", "title": "Fix it" })]
+            [json!({ "id": "a-1", "title": "<div> is off" })]
         );
         assert_eq!(entries_in(&saved, "a-1").unwrap().len(), 3);
         assert!(entries_in(&saved, "../a-1").is_err());

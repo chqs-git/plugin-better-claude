@@ -40,6 +40,15 @@ const bodies = {
   TodoWrite: ({ todos: items }) => todos(items ?? []),
 };
 
+// Claude can get the types of its input wrong, and an error here would turn the whole plugin off.
+function bodyOf(name, input) {
+  try {
+    return bodies[name](input);
+  } catch {
+    return folded(JSON.stringify(input, null, 2));
+  }
+}
+
 function aboutOf(name, input) {
   if (name === 'Bash') return input.description ?? '';
   if (Object.hasOwn(bodies, name)) return input.file_path ?? '';
@@ -55,6 +64,6 @@ export function toolCard({ name, input, state, result }) {
       el('span', { className: 'state', role: 'img', ariaLabel: state }),
       el('strong', { textContent: name }),
       el('span', { className: 'about', textContent: about, title: about })),
-    Object.hasOwn(bodies, name) && bodies[name](input),
+    Object.hasOwn(bodies, name) && bodyOf(name, input),
     showsResult && el('div', { className: 'result' }, folded(result)));
 }

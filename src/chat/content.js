@@ -1,4 +1,5 @@
 // What is inside the messages of Claude's protocol.
+const ADDED = /^<(?:command-|local-command-|bash-|task-notification|system-reminder|user-prompt-submit-hook|ide_)/;
 const COMMAND = /<command-name>\/?(.*?)<\/command-name>/s;
 const COMMAND_ARGUMENTS = /<command-args>(.*?)<\/command-args>/s;
 const COMMAND_OUTPUT = /^<local-command-stdout>(.*?)<\/local-command-stdout>/s;
@@ -13,9 +14,9 @@ export const imagesOf = (content) => blocksOf(content)
 
 export const commandOutputOf = (text) => COMMAND_OUTPUT.exec(text)?.[1].trim();
 
-// Claude Code saves its own additions as if the user said them, and they start with a tag.
+// Claude Code saves its own additions as if the user said them, and they start with a tag of its own.
 export function typedText(text) {
-  if (!text.startsWith('<')) return text;
+  if (!ADDED.test(text)) return text;
   const command = COMMAND.exec(text)?.[1];
   return command ? `/${command} ${COMMAND_ARGUMENTS.exec(text)?.[1] ?? ''}`.trim() : '';
 }

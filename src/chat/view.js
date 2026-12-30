@@ -1,4 +1,4 @@
-import { el } from '../lib/dom.js';
+import { el, isComposing } from '../lib/dom.js';
 import { createActivity } from './activity.js';
 import { createFolderField } from './folderField.js';
 import { createPickers } from './pickers.js';
@@ -24,7 +24,7 @@ export function createView(element, { place, send, tell, stop, change, ownComman
   let drawing;
 
   root.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !isWorking) return;
+    if (event.key !== 'Escape' || !isWorking || isComposing(event)) return;
     event.preventDefault();
     stop();
   });

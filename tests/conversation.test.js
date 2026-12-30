@@ -19,7 +19,9 @@ function play(messages) {
 
 const typesOf = ({ entries }) => entries.map(({ type }) => type);
 const says = (content, type = 'user') => ({ type, message: { role: type, content } });
-const picks = (request) => ({ type: 'page_input', message: { type: 'control_request', request } });
+const asks = (request) => ({ type: 'page_input', message: { type: 'control_request', request_id: request.subtype, request } });
+const answers = (id, subtype = 'success') => ({ type: 'control_response', response: { subtype, request_id: id, error: 'refused' } });
+const picks = (request) => [asks(request), answers(request.subtype)];
 
 test('a recorded session gives the question and the reply', () => {
   const { entries, live, session, sent } = play(recorded('resume'));
@@ -92,15 +94,17 @@ test('a resumed session replaces what was shown', () => {
     entries: [
       says('<command-name>/review</command-name><command-args>now</command-args>'),
       says('<task-notification>x</task-notification>'),
+      says('<div> is off'),
       says('<local-command-stdout>Done</local-command-stdout>'),
       says([{ type: 'thinking', thinking: 'hm' }, { type: 'tool_use', id: 'a', name: 'Read' }], 'assistant'),
       says([{ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'text', text: 'x' }] }]),
     ],
   }]);
 
-  assert.deepEqual(typesOf(conversation), ['user', 'note', 'thinking', 'tool']);
+  assert.deepEqual(typesOf(conversation), ['user', 'user', 'note', 'thinking', 'tool']);
   assert.equal(conversation.entries[0].text, '/review now');
-  assert.equal(conversation.entries[3].result, 'x');
+  assert.equal(conversation.entries[1].text, '<div> is off');
+  assert.equal(conversation.entries[4].result, 'x');
   assert.equal(conversation.session, 'old');
 });
 
@@ -122,14 +126,21 @@ test('the settings are the ones that apply, and those the user chose are kept', 
   assert.deepEqual(picked, {});
 
   const chosen = play([
-    picks({ subtype: 'set_model', model: 'opus' }),
-    picks({ subtype: 'apply_flag_settings', settings: { effortLevel: 'high' } }),
-    picks({ subtype: 'set_permission_mode', mode: 'plan' }),
+    ...picks({ subtype: 'set_model', model: 'opus' }),
+    ...picks({ subtype: 'apply_flag_settings', settings: { effortLevel: 'high' } }),
+    ...picks({ subtype: 'set_permission_mode', mode: 'plan' }),
     { type: 'control_response', response: { response: { current_permission_mode: 'default' } } },
   ]);
   assert.deepEqual(chosen.picked, { model: 'opus', effort: 'high', mode: 'plan' });
   chosen.take({ type: 'system', permissionMode: 'acceptEdits' });
   assert.equal(chosen.picked.mode, 'acceptEdits');
+});
+
+test('a setting that Claude refuses is not kept', () => {
+  const conversation = play([...picks({ subtype: 'set_permission_mode', mode: 'plan' }), asks({ subtype: 'set_permission_mode', mode: 'auto' })]);
+  conversation.take(answers('set_permission_mode', 'error'));
+  assert.equal(conversation.picked.mode, 'plan');
+  assert.equal(conversation.entries.at(-1).text, 'refused');
 });
 
 test('the activity counts from the start of the turn', () => {

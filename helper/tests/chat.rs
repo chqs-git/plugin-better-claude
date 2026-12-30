@@ -277,3 +277,18 @@ fn a_setting_changed_after_claude_has_ended_starts_it_again() {
     helper.until(json!({ "type": "started" }));
     helper.until(json!({ "type": "page_input" }));
 }
+
+#[test]
+fn a_setting_claude_refused_is_not_given_again() {
+    let mut helper = Helper::start("refusal", &[], &[("RECORDING", "refusal")]);
+    helper.send(json!({
+        "type": "control_request", "request_id": "page-1",
+        "request": { "subtype": "set_permission_mode", "mode": "auto" },
+    }));
+    helper.until(json!({ "type": "exited" }));
+
+    helper.say("hello");
+    helper.until(json!({ "type": "exited" }));
+    let received = helper.received("refusal");
+    assert_eq!(received[4]["request"]["subtype"], "get_settings");
+}

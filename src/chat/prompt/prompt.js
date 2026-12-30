@@ -1,4 +1,4 @@
-import { el } from '../../lib/dom.js';
+import { el, isComposing } from '../../lib/dom.js';
 import { createAttachments } from './attachments.js';
 import { createChoices } from './choices.js';
 import { createRecall } from './recall.js';
@@ -6,8 +6,6 @@ import { createRecall } from './recall.js';
 const TYPED_COMMAND = /^\/([^\s/]*)$/;
 const PLACEHOLDER = 'Message Claude';
 
-// WebKit ends a composition before the Enter that accepts it, which then only has this key code.
-const isComposing = (event) => event.isComposing || event.keyCode === 229;
 const quoted = (path) => (/\s/.test(path) ? `"${path}"` : path);
 const includes = (text, part) => text.toLowerCase().includes(part.toLowerCase());
 
@@ -47,9 +45,9 @@ export function createPrompt({ send, tell, ownCommands }) {
     if (offered) return offered.filter(({ label }) => includes(label, field.value.trim()));
     const typed = TYPED_COMMAND.exec(field.value)?.[1];
     if (typed === undefined) return [];
-    const starts = commands.filter(({ name }) => name.startsWith(typed));
-    const contains = commands.filter(({ name }) => !name.startsWith(typed) && includes(name, typed));
-    return [...starts, ...contains].map((command) => ({
+    const rank = ({ name }) => (name === typed ? 0 : name.startsWith(typed) ? 1 : 2);
+    const found = commands.filter(({ name }) => includes(name, typed)).sort((one, other) => rank(one) - rank(other));
+    return found.map((command) => ({
       label: `/${command.name}`, hint: command.description, run: () => runCommand(command),
     }));
   }

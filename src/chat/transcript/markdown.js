@@ -10,7 +10,8 @@ const decode = (text) => text.replace(ENTITY, (entity) => new DOMParser().parseF
 const wrap = (tag) => ({ tokens }) => el(tag, {}, ...build(tokens));
 const literal = ({ raw }) => raw;
 
-function link({ href, tokens }) {
+function link({ href: encoded, tokens }) {
+  const href = decode(encoded);
   return WEB_ADDRESS.test(href) ? el('a', { href, title: href }, ...build(tokens)) : el('span', {}, ...build(tokens));
 }
 

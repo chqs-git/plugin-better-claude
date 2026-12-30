@@ -33,9 +33,8 @@ impl Settings {
             .collect()
     }
 
-    // Keeps what the page changes, for when Claude has to be started again.
-    pub fn note(&mut self, message: &Value) {
-        let request = &message["request"];
+    // Keeps what the page changed, for when Claude has to be started again.
+    pub fn note(&mut self, request: &Value) {
         let text = |value: &Value| value.as_str().map(String::from);
         match request["subtype"].as_str() {
             Some("set_model") => self.model = text(&request["model"]),
