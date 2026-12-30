@@ -1,10 +1,31 @@
+mod arguments;
+mod chat;
+mod history;
+mod lines;
+
+use std::env;
 use std::process::ExitCode;
 
+use arguments::{Action, USAGE};
+
 fn main() -> ExitCode {
-    if std::env::args().nth(1).as_deref() == Some("--version") {
-        println!("better-claude-helper {}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
+    let done = match arguments::read(env::args().skip(1)) {
+        Ok(Action::Version) => {
+            println!("better-claude-helper {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        Ok(Action::Chat(options)) => chat::run(options),
+        Err(problem) => {
+            eprintln!("{problem}\n{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            lines::write(&serde_json::json!({ "type": "failed", "message": error.to_string() }));
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
     }
-    eprintln!("usage: better-claude-helper --version");
-    ExitCode::from(2)
 }

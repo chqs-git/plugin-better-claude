@@ -1,0 +1,5 @@
+> {"type":"control_request","request_id":"setup-get_settings","request":{"subtype":"get_settings"}}
+{"type":"control_response","response":{"subtype":"success","request_id":"setup-get_settings","response":{"effective":{"env":{"TOKEN":"secret"}}}}}
+> {"type":"user","message":{"role":"user","content":"/clear"}}
+{"type":"conversation_reset","new_conversation_id":"1d865452-b80a-4452-ab83-0bf28955f6c9","trigger":"clear","session_id":"old"}
+{"type":"result","subtype":"success","is_error":false,"result":"","session_id":"9273fbde-4bef-4a04-baf8-f3f708b79590"}

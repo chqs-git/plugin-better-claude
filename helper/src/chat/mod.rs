@@ -1,0 +1,202 @@
+mod claude;
+mod find;
+mod settings;
+mod status;
+
+use std::collections::HashSet;
+use std::io;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use serde_json::{json, Value};
+
+use crate::{history, lines};
+use claude::{Claude, Ended, Events};
+pub use settings::Settings;
+use status::Status;
+
+#[derive(Debug, Default, PartialEq)]
+pub struct Options {
+    pub resume: Option<String>,
+    pub settings: Settings,
+}
+
+struct Chat {
+    folder: PathBuf,
+    program: PathBuf,
+    // What to resume when Claude has to be started again.
+    session: Option<String>,
+    is_session_gone: bool,
+    // The ids of the requests whose answers hold the user's settings.
+    settings_requests: HashSet<String>,
+    settings: Settings,
+    status: Status,
+    claude: Option<Claude>,
+}
+
+type SharedChat = Arc<Mutex<Chat>>;
+
+pub fn run(options: Options) -> io::Result<()> {
+    let chat = Arc::new(Mutex::new(Chat {
+        folder: std::env::current_dir()?,
+        program: find::claude().ok_or_else(|| io::Error::other(find::MISSING))?,
+        session: options.resume,
+        is_session_gone: false,
+        settings_requests: HashSet::new(),
+        settings: options.settings,
+        status: Status::default(),
+        claude: None,
+    }));
+    start_claude(&chat, &mut chat.lock().unwrap())?;
+    chat.lock().unwrap().status.report_idle();
+    for message in lines::read(io::stdin().lock()) {
+        if let Err(problem) = take_from_page(&chat, message) {
+            report_failure(&problem);
+        }
+    }
+    Ok(())
+}
+
+fn start_claude(shared: &SharedChat, chat: &mut Chat) -> io::Result<()> {
+    let setup = chat.settings.requests();
+    for request in &setup {
+        chat.note_settings_request(request);
+    }
+    let started = claude::start(&chat.program, &chat.folder, chat.session.as_deref(), setup)?;
+    chat.claude = Some(started.claude);
+    lines::write(&json!({ "type": "started", "folder": chat.folder, "resume": chat.session }));
+    let shared = shared.clone();
+    thread::spawn(move || follow(&shared, started.events));
+    Ok(())
+}
+
+fn follow(shared: &SharedChat, events: Events) {
+    for event in events {
+        shared.lock().unwrap().take_from_claude(event);
+    }
+    let mut chat = shared.lock().unwrap();
+    let Some(Ended { code, undelivered }) = chat.claude.take().map(Claude::end) else {
+        return;
+    };
+    lines::write(&json!({ "type": "exited", "code": code }));
+    chat.status.note_exit();
+    if let Err(problem) = redeliver(shared, &mut chat, undelivered) {
+        report_failure(&problem);
+    }
+}
+
+// Only a lost session is worth a second try: without it, Claude starts in another way.
+fn redeliver(shared: &SharedChat, chat: &mut Chat, messages: Vec<Value>) -> Result<(), String> {
+    let is_session_gone = std::mem::take(&mut chat.is_session_gone);
+    let messages: Vec<_> = messages
+        .into_iter()
+        .filter(|message| message["type"] == "user")
+        .collect();
+    if messages.is_empty() {
+        return Ok(());
+    }
+    if !is_session_gone {
+        return Err("Claude ended before it got your last message. Send it again.".into());
+    }
+    start_claude(shared, chat).map_err(could_not_start)?;
+    messages
+        .into_iter()
+        .try_for_each(|message| chat.deliver(message))
+}
+
+fn could_not_start(error: io::Error) -> String {
+    format!("could not start Claude: {error}")
+}
+
+fn report_failure(problem: &str) {
+    lines::write(&json!({ "type": "failed", "message": problem }));
+}
+
+fn take_from_page(shared: &SharedChat, message: Value) -> Result<(), String> {
+    match message["type"].as_str() {
+        Some("user") => {
+            let mut chat = shared.lock().unwrap();
+            if chat.claude.is_none() {
+                start_claude(shared, &mut chat).map_err(could_not_start)?;
+            }
+            chat.pass_on(message)
+        }
+        Some("control_request" | "control_response") => shared.lock().unwrap().pass_on(message),
+        Some("sessions") => {
+            let folder = shared.lock().unwrap().folder.clone();
+            lines::write(&json!({ "type": "sessions", "sessions": history::sessions(&folder) }));
+            Ok(())
+        }
+        Some("history") => {
+            let folder = shared.lock().unwrap().folder.clone();
+            let id = message["id"].as_str().unwrap_or_default();
+            let entries = history::entries(&folder, id)
+                .map_err(|error| format!("could not read the session “{id}”: {error}"))?;
+            lines::write(&json!({ "type": "history", "id": id, "entries": entries }));
+            Ok(())
+        }
+        _ => Err(format!("unknown message: {}", message["type"])),
+    }
+}
+
+impl Chat {
+    fn pass_on(&mut self, message: Value) -> Result<(), String> {
+        if self.claude.is_none() {
+            return Err("Claude is not running".into());
+        }
+        self.settings.note(&message);
+        self.note_settings_request(&message);
+        // Every window learns from this what was sent or answered in another one.
+        lines::write(&json!({ "type": "page_input", "message": message }));
+        self.deliver(message)
+    }
+
+    fn deliver(&mut self, message: Value) -> Result<(), String> {
+        let claude = self.claude.as_ref().ok_or("Claude is not running")?;
+        self.status.note_page(&message);
+        claude.send(message);
+        Ok(())
+    }
+
+    fn take_from_claude(&mut self, mut event: Value) {
+        self.hide_user_settings(&mut event);
+        lines::write(&event);
+        // Only a reply proves that the session was saved, so that it can be resumed.
+        if event["type"] == "assistant" {
+            if let Some(id) = event["session_id"].as_str() {
+                self.session = Some(id.into());
+            }
+        }
+        // After /clear, the old session must not come back.
+        if event["type"] == "conversation_reset" {
+            self.session = None;
+        }
+        if event["startup_failure_reason"] == "resume_target_not_found" {
+            self.session = None;
+            self.is_session_gone = true;
+        }
+        if let Some(mode) = event["permissionMode"].as_str() {
+            self.settings.mode = Some(mode.into());
+        }
+        self.status.note_claude(&event);
+    }
+
+    fn note_settings_request(&mut self, message: &Value) {
+        if message["request"]["subtype"] == "get_settings" {
+            self.settings_requests
+                .insert(message["request_id"].to_string());
+        }
+    }
+
+    // They can hold keys and tokens, and all that is written here is kept in a log.
+    fn hide_user_settings(&self, event: &mut Value) {
+        let id = event["response"]["request_id"].to_string();
+        if event["type"] != "control_response" || !self.settings_requests.contains(&id) {
+            return;
+        }
+        if let Some(answer) = event.pointer_mut("/response/response") {
+            *answer = json!({ "applied": answer["applied"] });
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "better-claude",
+  "version": "0.1.0",
+  "api": 0,
+  "script": "src/main.js",
+  "css": "src/chat/chat.css",
+  "helper": "target/release/better-claude-helper"
+}

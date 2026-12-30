@@ -1,0 +1,47 @@
+.better-claude {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--text);
+  background: var(--stage);
+  font: var(--font-shell);
+}
+
+.better-claude-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-m);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.better-claude-log p {
+  margin: 0 0 var(--space-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.better-claude-log .user {
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius);
+  background: var(--row-selected);
+}
+
+.better-claude-log .note {
+  color: var(--text-secondary);
+}
+
+.better-claude :is(input, textarea) {
+  margin: 0 var(--space-m) var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border: var(--line) solid var(--divider);
+  border-radius: var(--radius);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  resize: none;
+}
+
+.better-claude [hidden] {
+  display: none;
+}
