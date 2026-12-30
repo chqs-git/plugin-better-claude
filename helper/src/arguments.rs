@@ -1,12 +1,15 @@
 use crate::chat::Options;
+use crate::panes;
 
 pub const USAGE: &str =
     "usage: better-claude-helper [--resume ID] [--model NAME] [--effort LEVEL] \
-                         [--permission-mode MODE]\n       better-claude-helper --version";
+                         [--permission-mode MODE] [--pane ID] [--panes JSON]\n       better-claude-helper --version";
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Version,
+    // Only for the process that the helper starts itself.
+    CloseLeftovers,
     Chat(Options),
 }
 
@@ -15,6 +18,9 @@ pub fn read(mut arguments: impl Iterator<Item = String>) -> Result<Action, Strin
     while let Some(name) = arguments.next() {
         let field = match name.as_str() {
             "--version" => return Ok(Action::Version),
+            panes::LEFTOVERS => return Ok(Action::CloseLeftovers),
+            "--pane" => &mut options.panes.chat,
+            "--panes" => &mut options.panes.known,
             "--resume" => &mut options.resume,
             "--model" => &mut options.settings.model,
             "--effort" => &mut options.settings.effort,

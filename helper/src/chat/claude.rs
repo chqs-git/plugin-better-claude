@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::find;
 use crate::lines;
+use crate::panes::{self, Kit};
 
 // Teaches Claude the blocks that the page draws.
 const RULES: &str = include_str!("rules.md");
@@ -39,6 +40,7 @@ pub fn start(
     folder: &Path,
     resume: Option<&str>,
     setup: Vec<Value>,
+    kit: Option<&Kit>,
 ) -> io::Result<Started> {
     let mut command = Command::new(program);
     command
@@ -46,13 +48,23 @@ pub fn start(
         .args(["--input-format", "stream-json"])
         .args(["--output-format", "stream-json"])
         .args(["--permission-prompt-tool", "stdio"])
-        .args(["--append-system-prompt", RULES]);
+        .env("PATH", find::path());
+    match kit {
+        Some(kit) => {
+            let rules = format!("{RULES}\n{}", panes::RULES);
+            command.args(["--append-system-prompt", &rules]);
+            command.env("PATH", kit.path(find::path()));
+            kit.give_to(&mut command);
+        }
+        None => {
+            command.args(["--append-system-prompt", RULES]);
+        }
+    }
     if let Some(id) = resume {
         command.args(["--resume", id]);
     }
     let mut child = command
         .current_dir(folder)
-        .env("PATH", find::path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;

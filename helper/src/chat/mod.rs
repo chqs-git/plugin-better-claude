@@ -12,6 +12,7 @@ use std::thread;
 use serde_json::{json, Value};
 
 use crate::files::Files;
+use crate::panes::{self, Kit};
 use crate::{history, lines};
 use claude::{Claude, Ended, Events};
 pub use settings::Settings;
@@ -23,12 +24,15 @@ const PUBLIC_FIELDS: [&str; 4] = ["applied", "commands", "current_permission_mod
 pub struct Options {
     pub resume: Option<String>,
     pub settings: Settings,
+    pub panes: panes::Given,
 }
 
 struct Chat {
     folder: PathBuf,
     files: Files,
     program: PathBuf,
+    // None when Claude cannot open panes.
+    kit: Option<Kit>,
     // What to resume when Claude has to be started again.
     session: Option<String>,
     is_session_gone: bool,
@@ -49,6 +53,7 @@ pub fn run(options: Options) -> io::Result<()> {
         files: Files::follow(&folder),
         folder,
         program: find::claude().ok_or_else(|| io::Error::other(find::MISSING))?,
+        kit: None,
         session: options.resume,
         is_session_gone: false,
         private_requests: HashSet::new(),
@@ -57,8 +62,13 @@ pub fn run(options: Options) -> io::Result<()> {
         status: Status::default(),
         claude: None,
     }));
-    start_claude(&chat, &mut chat.lock().unwrap())?;
-    chat.lock().unwrap().status.report_idle();
+    {
+        // A form that was submitted before must wait until Claude is started, or it starts another.
+        let mut starting = chat.lock().unwrap();
+        starting.kit = start_panes(&chat, options.panes);
+        start_claude(&chat, &mut starting)?;
+        starting.status.report_idle();
+    }
     for message in lines::read(io::stdin().lock()) {
         if let Err(problem) = take_from_page(&chat, message) {
             report_failure(&problem);
@@ -67,12 +77,31 @@ pub fn run(options: Options) -> io::Result<()> {
     Ok(())
 }
 
+// A chat without panes is better than none.
+fn start_panes(shared: &SharedChat, given: panes::Given) -> Option<Kit> {
+    let modulo = find::modulo()?;
+    let shared = shared.clone();
+    let submit = move |text| {
+        let message = json!({ "type": "user", "message": { "role": "user", "content": text } });
+        take_from_page(&shared, message)
+    };
+    panes::start(given.chat?, given.known.as_deref(), modulo, submit)
+        .inspect_err(|error| report_failure(&format!("Claude cannot open panes: {error}")))
+        .ok()
+}
+
 fn start_claude(shared: &SharedChat, chat: &mut Chat) -> io::Result<()> {
     let setup = chat.settings.requests();
     for request in &setup {
         chat.note_private_request(request);
     }
-    let started = claude::start(&chat.program, &chat.folder, chat.session.as_deref(), setup)?;
+    let started = claude::start(
+        &chat.program,
+        &chat.folder,
+        chat.session.as_deref(),
+        setup,
+        chat.kit.as_ref(),
+    )?;
     chat.claude = Some(started.claude);
     lines::write(&json!({ "type": "started", "folder": chat.folder, "resume": chat.session }));
     let shared = shared.clone();
@@ -118,7 +147,7 @@ fn could_not_start(error: io::Error) -> String {
     format!("could not start Claude: {error}")
 }
 
-fn report_failure(problem: &str) {
+pub fn report_failure(problem: &str) {
     lines::write(&json!({ "type": "failed", "message": problem }));
 }
 

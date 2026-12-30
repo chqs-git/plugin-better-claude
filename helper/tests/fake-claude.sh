@@ -9,6 +9,7 @@ name=${RECORDING:-$name}
 printf '%s' "$*" | tr '\n' ' ' >>"$RECEIVED/arguments"
 echo >>"$RECEIVED/arguments"
 echo "$HC_TERMINAL_ID" >"$RECEIVED/terminal"
+[ -z "$PANE_COMMANDS" ] || sh -c "$PANE_COMMANDS"
 exec 3<"$RECORDINGS/$name.txt"
 while IFS= read -r line <&3; do
     case "$line" in
