@@ -4,9 +4,11 @@ import { createView } from './view.js';
 
 const SETTING_ARGUMENTS = { model: '--model', effort: '--effort', mode: '--permission-mode' };
 
-export function argumentsFor({ session, ...settings }) {
+// `panes` are the ones that the chat opened, for a helper that did not see them open.
+export function argumentsFor({ id, panes }, { session, ...settings }) {
   const given = Object.entries(SETTING_ARGUMENTS).filter(([name]) => settings[name]);
-  return [...(session ? ['--resume', session] : []), ...given.flatMap(([name, argument]) => [argument, settings[name]])];
+  const about = ['--pane', id, ...(panes.length ? ['--panes', JSON.stringify(panes)] : [])];
+  return [...about, ...(session ? ['--resume', session] : []), ...given.flatMap(([name, argument]) => [argument, settings[name]])];
 }
 
 // Without a folder, the pane asks for one.
@@ -34,7 +36,7 @@ export function chatPanes(modulo) {
     let isAskingFolder = false;
     let isAskingSession = false;
 
-    const start = (folder = options.folder) => helper.start({ args: argumentsFor(options), folder });
+    const start = (folder = options.folder) => helper.start({ args: argumentsFor({ id: pane.id, panes: conversation.panes }, options), folder });
 
     // Gives false when it did not succeed, and says why.
     async function attempt(act) {

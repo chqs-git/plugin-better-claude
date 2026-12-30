@@ -20,6 +20,8 @@ export function createConversation() {
     activity: null,
     // What Claude waits for, the oldest first.
     approvals: [],
+    // The ones Claude opened.
+    panes: [],
     settings: {},
     // The settings the user chose, to start with the next time.
     picked: {},
@@ -194,6 +196,9 @@ export function createConversation() {
       if (state === 'working') conversation.activity = { tokens: 0, since, ...activity, verb: 'Thinking' };
       else if (state === 'blocked') conversation.activity = { tokens: 0, since, ...activity, verb: 'Waiting for you' };
       else conversation.activity = null;
+    },
+    pane({ type, ...pane }) {
+      conversation.panes = [...conversation.panes.filter(({ id }) => id !== pane.id), pane];
     },
     failed: ({ message }) => note(message),
     exited() {
