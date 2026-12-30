@@ -19,9 +19,9 @@ function pathOf(href) {
 }
 
 // The blocks of finished replies. They follow files and hold frames, so each must be ended.
-export function createBlocks({ openFrame, askFile, dropFile, send, openLink, tell }) {
+export function createBlocks({ openFrame, askFile, dropFile, send, openLink, tell, toggleOpen }) {
   const files = createFiles({ ask: askFile, drop: dropFile });
-  const tools = { files, openFrame: frameOpener({ open: openFrame, send, openLink, tell }) };
+  const tools = { files, openFrame: frameOpener({ open: openFrame, send, openLink, tell, toggleOpen }) };
   const shown = new Set();
 
   // `text` is what its copy button copies.

@@ -1,15 +1,21 @@
 import { el } from '../../lib/dom.js';
+import { iconButton, setIcon } from '../../lib/icon.js';
+import { expandable } from './overlay.js';
 
 const LONG_PX = 540;
 const FOLDED_PX = 432;
 const RESET_MS = 1200;
 
+const COPY = { icon: 'copy', label: 'Copy' };
+const COPIED = { icon: 'check', label: 'Copied' };
+const NOT_COPIED = { icon: 'close', label: 'Could not copy' };
+
 function copyButton(text) {
-  const button = el('button', { type: 'button', className: 'copy', textContent: 'Copy' });
+  const button = iconButton('copy', COPY);
   button.onclick = async () => {
     const isCopied = await navigator.clipboard.writeText(text).then(() => true, () => false);
-    button.textContent = isCopied ? 'Copied' : 'Could not copy';
-    setTimeout(() => { button.textContent = 'Copy'; }, RESET_MS);
+    setIcon(button, isCopied ? COPIED : NOT_COPIED);
+    setTimeout(() => setIcon(button, COPY), RESET_MS);
   };
   return button;
 }
@@ -19,8 +25,8 @@ export function createCard({ label, text, body }) {
   const content = el('div', {}, body);
   const clip = el('div', { className: 'clip' }, content);
   const fold = el('button', { type: 'button', className: 'fold', hidden: true });
-  const element = el('div', { className: 'card' },
-    el('div', { className: 'card-head' }, el('span', { textContent: label }), copyButton(text)), clip, fold);
+  const head = el('div', { className: 'card-head' }, el('span', { textContent: label }), copyButton(text));
+  const element = expandable(el('div', { className: 'card' }, head, clip, fold), head);
   let isLong = false;
   let isUnfolded = false;
 

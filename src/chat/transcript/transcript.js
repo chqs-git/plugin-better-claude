@@ -1,4 +1,5 @@
 import { el } from '../../lib/dom.js';
+import { hasOpenBlock } from '../blocks/overlay.js';
 import { entryNode } from './entries.js';
 import { createMarkdown } from './markdown.js';
 
@@ -12,6 +13,7 @@ export function createTranscript({ place, savePlace, blocks }) {
   const liveEntry = el('div', { className: 'entry text live', hidden: true }, live.element);
   const element = el('div', { className: 'transcript', role: 'log', tabIndex: -1 }, list, liveEntry);
   let shown = [];
+  let latest = [];
   let saving;
   let ownTop = null;
 
@@ -44,9 +46,9 @@ export function createTranscript({ place, savePlace, blocks }) {
     saving = setTimeout(() => savePlace(place), SAVE_PLACE_MS);
   }
 
-  // A hidden pane has no sizes, and would always seem to be at the end.
+  // A hidden pane has no sizes, and would always seem to be at the end. An open block leaves a gap.
   function rememberPlace() {
-    if (element.clientHeight) keepPlace(placeNow());
+    if (element.clientHeight && !hasOpenBlock(element)) keepPlace(placeNow());
   }
 
   element.addEventListener('scroll', () => {
@@ -57,7 +59,7 @@ export function createTranscript({ place, savePlace, blocks }) {
   });
   // What was just unfolded stays in view, also at the end.
   element.addEventListener('click', ({ target }) => {
-    if (target.closest('summary, .fold')) place = topPlace();
+    if (target.closest('summary, .fold') && !target.closest('.expand') && !hasOpenBlock(element)) place = topPlace();
   });
   element.addEventListener('toggle', rememberPlace, true);
   // A pane loses its scroll position while its tab is not shown.
@@ -65,16 +67,21 @@ export function createTranscript({ place, savePlace, blocks }) {
   resized.observe(element);
   const frameHeights = new WeakMap();
 
+  function measureFrames() {
+    for (const frame of list.querySelectorAll('iframe')) if (frame.offsetHeight) frameHeights.set(frame, frame.offsetHeight);
+  }
+
   // A press in a frame is not heard here. A frame that has the keyboard and changes its height was most likely pressed.
   function hasPressedFrameChanged() {
     const pressed = document.activeElement;
     const before = list.contains(pressed) ? frameHeights.get(pressed) : undefined;
-    for (const frame of list.querySelectorAll('iframe')) if (frame.offsetHeight) frameHeights.set(frame, frame.offsetHeight);
+    measureFrames();
     return before !== undefined && before !== frameHeights.get(pressed);
   }
 
   // Frames and diagrams get their height late, also those above what is read.
   const grown = new ResizeObserver(() => {
+    if (hasOpenBlock(element)) return;
     if (hasPressedFrameChanged()) place ??= topPlace();
     moveToPlace();
   });
@@ -87,9 +94,12 @@ export function createTranscript({ place, savePlace, blocks }) {
   }
 
   function drawEntries(entries) {
+    latest = entries;
     const next = entries.map((entry, index) => {
       const before = shown[index];
       if (before?.entry === entry) return before;
+      // Taking its node away would close the block. It is drawn when the user has closed it.
+      if (before?.entry.id === entry.id && hasOpenBlock(before.node)) return before;
       const node = entryNode(entry, blocks);
       if (before) remove(before.node, node);
       else list.append(node);
@@ -109,6 +119,12 @@ export function createTranscript({ place, savePlace, blocks }) {
     },
     follow() {
       keepPlace(null);
+      moveToPlace();
+    },
+    // After a block was open, which leaves a gap in the page and holds back its changes.
+    catchUp() {
+      drawEntries(latest);
+      measureFrames();
       moveToPlace();
     },
     end() {

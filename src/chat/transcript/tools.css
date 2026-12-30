@@ -44,5 +44,10 @@
 .better-claude .diff .added { background: color-mix(in srgb, transparent, var(--good) 14%); }
 .better-claude .diff .removed { background: color-mix(in srgb, transparent, var(--bad) 14%); }
 
+.better-claude .diff .expand { float: right; }
+.better-claude .diff:popover-open { padding: var(--space-m); }
+/* Also when it is folded. */
+.better-claude .diff:popover-open::details-content { content-visibility: visible; }
+
 .better-claude .todos { margin: 0; padding: 0; list-style: none; }
 .better-claude .todos .completed { color: var(--text-secondary); }

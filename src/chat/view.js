@@ -3,18 +3,19 @@ import { el, isComposing } from '../lib/dom.js';
 import { createActivity } from './activity.js';
 import { createApproval } from './approval/approval.js';
 import { createBlocks } from './blocks/blocks.js';
+import { followOpening } from './blocks/overlay.js';
 import { createFolderField } from './folderField.js';
 import { createPickers } from './pickers.js';
 import { createPrompt } from './prompt/prompt.js';
 import { createTranscript } from './transcript/transcript.js';
 
-export function createView(element, { place, send, tell, stop, answer, change, ownCommands, chooseFolder, openLink, openFrame, askFile, dropFile, savePlace }) {
+export function createView(element, { place, send, tell, stop, answer, change, ownCommands, chooseFolder, openLink, openFrame, openOverlay, askFile, dropFile, savePlace }) {
   function follow(content) {
     transcript.follow();
     return send(content);
   }
 
-  const blocks = createBlocks({ openFrame, askFile, dropFile, openLink, tell, send: follow });
+  const blocks = createBlocks({ openFrame, askFile, dropFile, openLink, tell, send: follow, toggleOpen: (node) => opening.toggleAround(node) });
   const transcript = createTranscript({ place, savePlace, blocks });
   const activity = createActivity({ stop });
   const pickers = createPickers({ change });
@@ -27,6 +28,7 @@ export function createView(element, { place, send, tell, stop, answer, change, o
   });
   const message = el('div', { className: 'message' }, prompt.element, pickers.element);
   const root = el('div', { className: 'better-claude' }, transcript.element, activity.element, folder.element, approval.element, message);
+  const opening = followOpening({ root, scroller: transcript.element, openOverlay, tell, whenClosed: catchUp });
   let isWorking = false;
   let drawing;
 
@@ -52,6 +54,12 @@ export function createView(element, { place, send, tell, stop, answer, change, o
   function field() {
     if (!folder.element.hidden) return folder;
     return approval.isOpen() && prompt.isUnused() ? approval : prompt;
+  }
+
+  function catchUp() {
+    transcript.catchUp();
+    // What had the keyboard may just have been drawn anew.
+    if (document.activeElement === document.body) field().focus();
   }
 
   function drawApproval([oldest]) {
