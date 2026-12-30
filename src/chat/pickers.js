@@ -13,6 +13,8 @@ const MODES = [
   { value: 'auto', label: 'Auto' },
 ];
 
+export const modeLabel = (mode) => MODES.find(({ value }) => value === mode)?.label ?? mode;
+
 function createPicker(label, pick) {
   const element = el('select', { ariaLabel: label, title: label, hidden: true, onchange: () => pick(element.value) });
   let shown = '';

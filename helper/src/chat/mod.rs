@@ -128,7 +128,17 @@ fn take_from_page(shared: &SharedChat, message: Value) -> Result<(), String> {
             }
             chat.pass_on(message)
         }
-        Some("control_response") => shared.lock().unwrap().pass_on(message),
+        Some("control_response") => {
+            let mut chat = shared.lock().unwrap();
+            // Another window answered first, or Claude no longer asks.
+            if !chat
+                .status
+                .is_waiting_for(&message["response"]["request_id"])
+            {
+                return Ok(());
+            }
+            chat.pass_on(message)
+        }
         Some("sessions") => {
             let folder = shared.lock().unwrap().folder.clone();
             lines::write(&json!({ "type": "sessions", "sessions": history::sessions(&folder) }));
@@ -192,6 +202,21 @@ impl Chat {
         }
         self.note_answer(&event);
         self.status.note_claude(&event);
+        self.refuse_unknown_request(&event);
+    }
+
+    // Claude would wait forever for an answer that no window can give.
+    fn refuse_unknown_request(&self, event: &Value) {
+        let subtype = &event["request"]["subtype"];
+        if event["type"] != "control_request" || subtype == "can_use_tool" {
+            return;
+        }
+        let problem = format!("Unsupported control request subtype: {subtype}");
+        if let Some(claude) = &self.claude {
+            claude.send(json!({ "type": "control_response", "response": {
+                "subtype": "error", "request_id": event["request_id"], "error": problem,
+            } }));
+        }
     }
 
     fn note_answer(&mut self, event: &Value) {

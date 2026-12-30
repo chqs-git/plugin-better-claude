@@ -18,6 +18,8 @@ export function createConversation() {
     session: undefined,
     status: null,
     activity: null,
+    // What Claude waits for, the oldest first.
+    approvals: [],
     settings: {},
     // The settings the user chose, to start with the next time.
     picked: {},
@@ -43,8 +45,13 @@ export function createConversation() {
     conversation.live = '';
   }
 
+  function forgetApproval(requestId) {
+    conversation.approvals = conversation.approvals.filter(({ id }) => id !== requestId);
+  }
+
   function stopWriting() {
     conversation.live = '';
+    conversation.approvals = [];
     changeTools(({ state }) => state === 'running', () => ({ state: 'failed' }));
   }
 
@@ -95,6 +102,7 @@ export function createConversation() {
     page_input({ message }) {
       if (message.type === 'user') addUser(textOf(message.message.content), imagesOf(message.message.content));
       if (message.type === 'control_request') asked.set(message.request_id, message.request);
+      if (message.type === 'control_response') forgetApproval(message.response.request_id);
     },
     history({ id, entries }) {
       clear();
@@ -142,9 +150,22 @@ export function createConversation() {
       if (subtype === 'status' && status === 'compacting') setVerb('Compacting');
       if (subtype === 'compact_boundary') note('The conversation was compacted.');
     },
-    control_request({ request }) {
-      if (request.subtype === 'can_use_tool') note(`Claude waits for your approval to use ${request.tool_name}. This pane cannot answer that yet.`);
+    control_request({ request_id: id, request }) {
+      if (request.subtype !== 'can_use_tool') return;
+      conversation.approvals = [...conversation.approvals, {
+        id,
+        tool: request.tool_name,
+        name: request.display_name ?? request.tool_name,
+        input: request.input,
+        suggestions: request.suppress_always_allow_rule ? [] : request.permission_suggestions ?? [],
+        // One stray key must not approve it.
+        needsCare: Boolean(request.default_to_no),
+        reason: request.decision_reason,
+        offersAuto: Boolean(request.auto_mode_offered),
+        isSubagent: Boolean(request.agent_id),
+      }];
     },
+    control_cancel_request: ({ request_id: id }) => forgetApproval(id),
     control_response({ response }) {
       const request = asked.get(response.request_id);
       asked.delete(response.request_id);

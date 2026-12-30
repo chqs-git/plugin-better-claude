@@ -1,14 +1,16 @@
 import { el, isComposing } from '../lib/dom.js';
 import { createActivity } from './activity.js';
+import { createApproval } from './approval/approval.js';
 import { createFolderField } from './folderField.js';
 import { createPickers } from './pickers.js';
 import { createPrompt } from './prompt/prompt.js';
 import { createTranscript } from './transcript/transcript.js';
 
-export function createView(element, { place, send, tell, stop, change, ownCommands, chooseFolder, openLink, savePlace }) {
-  const transcript = createTranscript({ place, openLink, savePlace });
+export function createView(element, { place, send, tell, stop, answer, change, ownCommands, chooseFolder, openLink, savePlace }) {
+  const transcript = createTranscript({ place, savePlace });
   const activity = createActivity({ stop });
   const pickers = createPickers({ change });
+  const approval = createApproval({ answer });
   const folder = createFolderField({ chooseFolder });
   const prompt = createPrompt({
     ownCommands,
@@ -19,7 +21,7 @@ export function createView(element, { place, send, tell, stop, change, ownComman
     },
   });
   const message = el('div', { className: 'message' }, prompt.element, pickers.element);
-  const root = el('div', { className: 'better-claude' }, transcript.element, activity.element, folder.element, message);
+  const root = el('div', { className: 'better-claude' }, transcript.element, activity.element, folder.element, approval.element, message);
   let isWorking = false;
   let drawing;
 
@@ -28,9 +30,34 @@ export function createView(element, { place, send, tell, stop, change, ownComman
     event.preventDefault();
     stop();
   });
+
+  function onLink(event) {
+    const link = event.target.closest('a');
+    if (!link) return;
+    // The app's own page would go there otherwise.
+    event.preventDefault();
+    if (event.type === 'click') openLink(link.href);
+  }
+  root.addEventListener('click', onLink);
+  root.addEventListener('auxclick', onLink);
   element.append(root);
 
-  const field = () => (folder.element.hidden ? prompt : folder);
+  // A message that was begun keeps the keyboard, or the next key could answer Claude by accident.
+  function field() {
+    if (!folder.element.hidden) return folder;
+    return approval.isOpen() && prompt.isUnused() ? approval : prompt;
+  }
+
+  function drawApproval([oldest]) {
+    const { activeElement } = document;
+    const wasAnswering = approval.element.contains(activeElement);
+    const wasTyping = approval.isTyping();
+    if (!approval.draw(oldest)) return;
+    // What is still being typed must not answer the next approval.
+    if (wasTyping) prompt.focus();
+    else if (wasAnswering && approval.isOpen()) approval.focus();
+    else if (wasAnswering || prompt.element.contains(activeElement)) field().focus();
+  }
 
   function draw(conversation) {
     isWorking = Boolean(conversation.activity);
@@ -38,6 +65,7 @@ export function createView(element, { place, send, tell, stop, change, ownComman
     activity.draw(conversation.activity);
     pickers.draw(conversation);
     prompt.draw(conversation);
+    drawApproval(conversation.approvals);
   }
 
   return {
